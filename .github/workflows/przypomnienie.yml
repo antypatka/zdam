@@ -1,0 +1,25 @@
+name: Przypomnienie dla rodzica
+on:
+  schedule:
+    - cron: "0 11 * * *"   # ok. 12:00/13:00 – odświeżenie zdarzeń (ntfy trzyma je 12 h)
+    - cron: "0 18 * * *"   # 20:00 czasu letniego
+    - cron: "0 19 * * *"   # 20:00 czasu zimowego
+  workflow_dispatch:
+    inputs:
+      tryb:
+        description: "sprawdz albo odswiez"
+        default: "sprawdz"
+jobs:
+  sprawdz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Uruchom
+        env:
+          NTFY_DONE: ${{ secrets.NTFY_DONE }}
+          NTFY_PARENT: ${{ secrets.NTFY_PARENT }}
+          KIDS: ${{ secrets.KIDS }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ "${{ github.event.schedule }}" = "0 11 * * *" ]; then T=odswiez; else T="${{ inputs.tryb || 'sprawdz' }}"; fi
+          python3 .github/przypomnienie.py "$T"
