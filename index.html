@@ -26,6 +26,7 @@ h1,h2,h3{line-height:1.1;margin:.2em 0 .4em;font-weight:900}
 .muted{color:var(--soft)}
 .card{background:var(--bg);border:2px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
 .big{background:var(--fire);color:#fff;border-color:var(--fire);width:100%;font-size:19px;min-height:56px;box-shadow:0 4px 0 #c94612}
+.actbar{position:sticky;bottom:0;z-index:4;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--line);margin-top:8px}
 .big:disabled{opacity:.45;box-shadow:none}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -351,7 +352,7 @@ function renderRun() {
      <h3>Przykład</h3><p><b>${esc(T.przyklad.tresc)}</b></p><ol class="steps">${T.przyklad.kroki.map(k => `<li>${esc(k)}</li>`).join('')}</ol>
      <p class="muted">Zadania otwarte rozwiązuj najpierw w zeszycie, potem wpisz wynik.</p>`;
   } else body = taskHtml(it.z, it.retry, r.mode === 'test');
-  app.innerHTML = top + `<div class="card">${body}<div id="fb"></div></div><button class="big" id="act">${it.kind === 'theory' ? 'Rozumiem, dalej' : 'Sprawdź'}</button>`;
+  app.innerHTML = top + `<div class="card">${body}<div id="fb"></div></div><div class="actbar"><button class="big" id="act">${it.kind === 'theory' ? 'Rozumiem, dalej' : 'Sprawdź'}</button></div>`;
   $('#quit').onclick = () => { run = null; render(); };
   wireTask(it);
   if (r.mode === 'test') { tick(); if (!timer) timer = setInterval(tick, 1000); }
@@ -378,7 +379,7 @@ function wireTask(it) {
   const ans = $('#ans'); if (ans) { ans.focus(); ans.onkeydown = e => { if (e.key === 'Enter') act.click(); }; }
   act.onclick = () => check(it);
 }
-function need(msg) { $('#fb').innerHTML = `<div class="fb no" role="alert"><h3 style="margin:0">${esc(msg)}</h3></div>`; }
+function need(msg) { $('#fb').innerHTML = `<div class="fb no" role="alert"><h3 style="margin:0">${esc(msg)}</h3></div>`; showFb(); }
 function check(it) {
   const r = run;
   if (it.kind === 'flash') {
@@ -434,7 +435,7 @@ function check(it) {
   r.combo = 0;
   $('#fb').innerHTML = `<div class="fb no"><div class="mood sad">${mascot('sad')}<div><div class="cheer" style="color:var(--bad)">${esc(pick(SAD))}</div><span class="muted">${esc(pick(SAD_SUB))}</span></div></div>${detail ? `<p>${esc(detail)}</p>` : ''}<p><b>Rozwiązanie wzorcowe:</b></p>${solution}
     <p><b>Co poszło nie tak?</b></p><div class="chips">${ERR_TYPES.map((e,i) => `<button data-e="${i}">${esc(e)}</button>`).join('')}</div></div>`;
-  const act = $('#act'); act.textContent = 'Poprawiłam w zeszycie →'; act.disabled = true;
+  const act = $('#act'); act.textContent = 'Poprawiłam w zeszycie →'; act.disabled = true; showFb();
   let chosen = null;
   app.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { app.querySelectorAll('[data-e]').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); chosen = ERR_TYPES[+b.dataset.e]; act.disabled = false; });
   act.onclick = () => {
@@ -443,7 +444,8 @@ function check(it) {
     next();
   };
 }
-function toNext() { const act = $('#act'); act.textContent = 'Dalej'; act.onclick = next; act.focus(); }
+function showFb() { const f = $('#fb'); if (!f || !f.firstElementChild) return; const y = f.getBoundingClientRect().top + window.scrollY - 70; if (f.getBoundingClientRect().bottom > window.innerHeight - 90) window.scrollTo({top: Math.max(0, y), behavior: 'smooth'}); }
+function toNext() { const act = $('#act'); act.textContent = 'Dalej'; act.onclick = next; try { act.focus({preventScroll: true}); } catch(e) {} showFb(); }
 function saveRun() { if (run) save('s8:run:'+current, {...run, L:null, state:null, retried:[...run.retried], day:today()}); }
 function loadRun() { const r = load('s8:run:'+current, null); return r && r.day === today() && r.i < r.items.length ? r : null; }
 function resumeRun(r) { run = {...r, L:r.Lidx == null ? null : LESSONS[r.Lidx], retried:new Set(r.retried), state:{}}; render(); }
