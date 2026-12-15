@@ -528,7 +528,7 @@ async function loadRemote() {
 document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
 $('#who').onclick = () => { if (run) return; current = null; save('s8:current', null); render(); };
 render();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
 }
 </script>
 </body>
