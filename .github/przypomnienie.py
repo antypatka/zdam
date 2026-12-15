@@ -15,11 +15,12 @@ now = datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Warsaw"))
 today = now.date().isoformat()
 mode = sys.argv[1] if len(sys.argv) > 1 else "sprawdz"
 
-def post(topic, body, title=None, tags=None, prio=None):
+def post(topic, body, title=None, tags=None, prio=None, click=None):
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST")
     if title: req.add_header("Title", title.encode("ascii", "ignore").decode())
     if tags: req.add_header("Tags", tags)
     if prio: req.add_header("Priority", prio)
+    if click: req.add_header("Click", click)
     urllib.request.urlopen(req, timeout=20)
 
 raw = urllib.request.urlopen(f"https://ntfy.sh/{DONE}/json?poll=1&since=24h", timeout=20).read().decode()
@@ -39,6 +40,37 @@ if mode == "odswiez":
         seen.add(key)
         post(DONE, json.dumps(e, ensure_ascii=False))
     print(f"odświeżono {len(seen)} zdarzeń")
+    sys.exit(0)
+
+APP = "https://antypatka.github.io/zdam/"
+TOPICS = {"Procent":"procenty","PROC":"procenty"}
+def kid_topic(name):
+    base = "".join(c for c in name.lower().replace("ł","l").replace("ó","o").replace("ą","a").replace("ę","e").replace("ś","s").replace("ż","z").replace("ź","z").replace("ć","c").replace("ń","n") if c.isalnum())
+    return f"{DONE}-{base}"
+
+if mode == "dzieci":
+    sched = os.environ.get("SCHEDULE", "")
+    if sched:
+        expected = "0 17 * * *" if now.utcoffset() == datetime.timedelta(hours=1) else "0 16 * * *"
+        if sched != expected:
+            print("nie ta godzina", now); sys.exit(0)
+    if today in HOLI or today > END:
+        print("dzień wolny"); sys.exit(0)
+    try:
+        plan = json.load(open("harmonogram.json")).get(today, "")
+    except Exception:
+        plan = ""
+    what = "mini-test (20 min)" if plan.startswith("TEST") else "nowa lekcja" if plan else "powtórka mieszana"
+    done = {e["n"] for e in events if e.get("t") in ("done", "test", "rest")}
+    import random
+    msgs = ["{n}, Ósemka czeka na Ciebie! Dziś: {w}. 15 minut i seria trwa dalej.",
+            "Hej {n}! Twoja seria jest w niebezpieczeństwie – dziś {w}.",
+            "{n}, jeszcze tylko dziś: {w} – i dzień zaliczony!",
+            "{n}, Ósemka się nudzi… Zrób dziś {w}, zanim seria przepadnie."]
+    for k in KIDS:
+        if k in done: continue
+        post(kid_topic(k), random.choice(msgs).format(n=k, w=what), title="Zdam!", tags="pencil", prio="high", click=APP)
+        print("przypomnienie dla", k)
     sys.exit(0)
 
 # tryb "sprawdz": tylko około 20:00 czasu polskiego (cron w UTC uruchamia się 2 razy z powodu czasu letniego)
