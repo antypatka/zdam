@@ -17,7 +17,7 @@ mode = sys.argv[1] if len(sys.argv) > 1 else "sprawdz"
 
 def post(topic, body, title=None, tags=None, prio=None):
     req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=body.encode(), method="POST")
-    if title: req.add_header("Title", title)
+    if title: req.add_header("Title", title.encode("ascii", "ignore").decode())
     if tags: req.add_header("Tags", tags)
     if prio: req.add_header("Priority", prio)
     urllib.request.urlopen(req, timeout=20)
@@ -52,5 +52,5 @@ if today in HOLI or today > END:
 done = {e["n"] for e in events if e.get("t") in ("done", "test", "rest")}
 missing = [k for k in KIDS if k not in done]
 for k in missing:
-    post(PARENT, f"{k} nie zrobiła dziś lekcji w aplikacji Zdam!.", title="Zdam! – przypomnienie", tags="warning", prio="high")
+    post(PARENT, f"{k} nie zrobiła dziś lekcji w aplikacji Zdam!.", title="Zdam! - przypomnienie", tags="warning", prio="high")
 print("brakuje:", missing or "nikogo")
