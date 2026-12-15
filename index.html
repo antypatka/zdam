@@ -6,14 +6,14 @@
 <title>Zdam! – matma do egzaminu</title>
 <meta name="claude:search" content="Zdam! – aplikacja do codziennej nauki matematyki przed egzaminem ósmoklasisty, w stylu Duolingo: seria dni, punkty XP, krótka lekcja z teorią i zadaniami w formie CKE, rozgrzewka z fiszek i powtórki błędów. Ma też ściągę z wzorami, plan nauki z listą arkuszy oraz widok rodzica. Wygląda jak zeszyt w kratkę z pomarańczowym płomieniem serii.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#ece8df">
+<meta name="theme-color" content="#6e2a5e">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#ece8df;--grid:#e3ded3;--ink:#26272c;--soft:#5d6068;--card:#f6f3ec;--line:#d3cdbf;--fire:#4f8a3c;--ok:#3d7d35;--bad:#b3394c;--blue:#4f8a3c;--panel:#e6e1d6;--moon:#cdcbc3;--graph:#2b2c31}
+:root{color-scheme:light;--bg:#ece8df;--grid:#e3ded3;--ink:#26272c;--soft:#5d6068;--card:#f6f3ec;--line:#d3cdbf;--fire:#6e2a5e;--ok:#6e2a5e;--bad:#b3394c;--blue:#6e2a5e;--panel:#e6e1d6;--moon:#cdcbc3;--graph:#2b2c31}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color:var(--ink);font:17px/1.6 Lexend,system-ui,sans-serif;font-weight:400;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 23px,var(--grid) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,var(--grid) 23px 24px);background-color:var(--bg);overflow-x:clip;min-height:100vh}
 button,input{font:inherit;color:inherit}
@@ -25,7 +25,7 @@ h1,h2,h3{line-height:1.15;margin:.2em 0 .4em;font-weight:600;font-family:Lexend,
 h1{font-size:28px}h2{font-size:23px}h3{font-size:19px}
 .muted{color:var(--soft)}
 .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
-.big{background:var(--graph);color:#f6f3ec;border-color:var(--graph);width:100%;font-size:18px;min-height:56px;letter-spacing:.02em;font-weight:600;box-shadow:0 4px 0 #4f8a3c}
+.big{background:var(--graph);color:#f6f3ec;border-color:var(--graph);width:100%;font-size:18px;min-height:56px;letter-spacing:.02em;font-weight:600;box-shadow:0 4px 0 #6e2a5e}
 .actbar{position:sticky;bottom:0;z-index:4;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--line);margin-top:8px}
 .big:disabled{opacity:.45;box-shadow:none}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -89,7 +89,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
 .mood.sad img{animation:droop .8s ease-out 1}
 .big8 img{width:170px;height:170px;animation:hop .7s ease-out 2}
 .banner{display:block;width:100%;height:auto;border-radius:16px;border:1px solid var(--line)}
-.brand{font-family:Italiana,serif;font-size:64px;letter-spacing:.18em;line-height:1;color:var(--graph);margin-top:18px}
+.brand{font-family:Italiana,serif;font-size:64px;letter-spacing:.18em;line-height:1;color:var(--fire);margin-top:18px}
 @keyframes hop{0%,100%{transform:translateY(0)}40%{transform:translateY(-14px) rotate(-4deg)}70%{transform:translateY(0) rotate(3deg)}}
 @keyframes droop{0%{transform:translateY(-6px)}100%{transform:translateY(0)}}
 .cheer{font-family:Lexend,system-ui,sans-serif;font-size:25px;font-weight:700;line-height:1.1}
@@ -161,7 +161,7 @@ function mascot(mood) { const src = CAT[mood] || CAT.happy; return `<img src="${
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('div'); c.className = 'confetti';
-  const cols = ['#4f8a3c','#26272c','#8fbf6a','#5d6068','#c9e3a0'];
+  const cols = ['#6e2a5e','#26272c','#a45a8f','#5d6068','#d9b8cf'];
   c.innerHTML = Array.from({length: 40}, (_, i) => `<i style="left:${Math.random()*100}%;background:${cols[i%5]};animation-delay:${Math.random()*.6}s"></i>`).join('');
   document.body.appendChild(c); setTimeout(() => c.remove(), 2600);
 }
