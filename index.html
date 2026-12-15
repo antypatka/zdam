@@ -29,6 +29,22 @@ h1{font-size:28px}h2{font-size:23px}h3{font-size:19px}
 .actbar{position:sticky;bottom:0;z-index:4;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--line);margin-top:8px}
 .big:disabled{opacity:.45;box-shadow:none}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+@media (min-width:900px){
+ body{font-size:18px}
+ header .wrap,nav .wrap{max-width:1040px}
+ #app{max-width:1040px}
+ #app.dzis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:22px;align-items:start}
+ #app.dzis>.hero,#app.dzis>p{grid-column:1/-1}
+ #app.dzis>.hero{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:28px;align-items:center;text-align:left;padding:24px 8px 6px}
+ #app.dzis>.hero .num{grid-row:1/4;font-size:120px}
+ #app.profiles{max-width:620px}
+ #app.run{max-width:780px}
+ #app.sciaga .sheet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px;align-items:start}
+ #app.rodzic{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:20px;align-items:start}
+ #app.rodzic>h1,#app.rodzic>p,#app.rodzic>#remote{grid-column:1/-1}
+ #app.plan{max-width:900px}
+ .grid120{gap:5px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -264,7 +280,7 @@ function head() {
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   document.querySelector('nav').style.display = run ? 'none' : '';
 }
-function render() { head(); if (run) return renderRun(); if (!current) return renderProfiles(); ({dzis:renderToday, plan:renderPlan, sciaga:renderSheet, rodzic:renderParent})[tab](); window.scrollTo(0,0); }
+function render() { head(); app.className = 'wrap ' + (run ? 'run' : !current ? 'profiles' : tab); if (run) return renderRun(); if (!current) return renderProfiles(); ({dzis:renderToday, plan:renderPlan, sciaga:renderSheet, rodzic:renderParent})[tab](); window.scrollTo(0,0); }
 
 function renderProfiles() {
   app.innerHTML = `<div class="hero"><img class="banner" src="${CAT.banner}" alt="Czarny kot idący nocą po płocie, na tle księżyca"><div class="brand">ZDAM!</div><p class="muted" style="margin-top:6px">Matma do egzaminu ósmoklasisty – codziennie po trochu.</p><h1 style="margin-top:18px">Kto dziś się uczy?</h1><p class="muted">Każdy profil ma własną serię i postępy.</p></div>
