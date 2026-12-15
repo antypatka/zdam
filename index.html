@@ -6,14 +6,14 @@
 <title>Zdam! – matma do egzaminu</title>
 <meta name="claude:search" content="Zdam! – aplikacja do codziennej nauki matematyki przed egzaminem ósmoklasisty, w stylu Duolingo: seria dni, punkty XP, krótka lekcja z teorią i zadaniami w formie CKE, rozgrzewka z fiszek i powtórki błędów. Ma też ściągę z wzorami, plan nauki z listą arkuszy oraz widok rodzica. Wygląda jak zeszyt w kratkę z pomarańczowym płomieniem serii.">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#6e2a5e">
+<meta name="theme-color" content="#8e4479">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Italiana&family=Lexend:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:#ece8df;--grid:#e3ded3;--ink:#26272c;--soft:#5d6068;--card:#f6f3ec;--line:#d3cdbf;--fire:#6e2a5e;--ok:#6e2a5e;--bad:#b3394c;--blue:#6e2a5e;--panel:#e6e1d6;--moon:#cdcbc3;--graph:#2b2c31}
+:root{color-scheme:light;--bg:#ece8df;--grid:#e3ded3;--ink:#26272c;--soft:#5d6068;--card:#f6f3ec;--line:#d3cdbf;--fire:#8e4479;--ok:#8e4479;--bad:#b3394c;--blue:#8e4479;--panel:#e6e1d6;--moon:#cdcbc3;--graph:#2b2c31}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;color:var(--ink);font:17px/1.6 Lexend,system-ui,sans-serif;font-weight:400;background:var(--bg) repeating-linear-gradient(0deg,transparent 0 23px,var(--grid) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,var(--grid) 23px 24px);background-color:var(--bg);overflow-x:clip;min-height:100vh}
 button,input{font:inherit;color:inherit}
@@ -25,7 +25,7 @@ h1,h2,h3{line-height:1.15;margin:.2em 0 .4em;font-weight:600;font-family:Lexend,
 h1{font-size:28px}h2{font-size:23px}h3{font-size:19px}
 .muted{color:var(--soft)}
 .card{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:16px;margin:12px 0}
-.big{background:var(--graph);color:#f6f3ec;border-color:var(--graph);width:100%;font-size:18px;min-height:56px;letter-spacing:.02em;font-weight:600;box-shadow:0 4px 0 #6e2a5e}
+.big{background:var(--graph);color:#f6f3ec;border-color:var(--graph);width:100%;font-size:18px;min-height:56px;letter-spacing:.02em;font-weight:600;box-shadow:0 4px 0 #8e4479}
 .actbar{position:sticky;bottom:0;z-index:4;padding:12px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:2px solid var(--line);margin-top:8px}
 .big:disabled{opacity:.45;box-shadow:none}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -161,7 +161,7 @@ function mascot(mood) { const src = CAT[mood] || CAT.happy; return `<img src="${
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('div'); c.className = 'confetti';
-  const cols = ['#6e2a5e','#26272c','#a45a8f','#5d6068','#d9b8cf'];
+  const cols = ['#8e4479','#26272c','#a45a8f','#5d6068','#d9b8cf'];
   c.innerHTML = Array.from({length: 40}, (_, i) => `<i style="left:${Math.random()*100}%;background:${cols[i%5]};animation-delay:${Math.random()*.6}s"></i>`).join('');
   document.body.appendChild(c); setTimeout(() => c.remove(), 2600);
 }
@@ -270,7 +270,7 @@ function renderToday() {
   ${plan.type === 'test' ? '' : testCard(p, false)}
   <div class="card"><h3>Wszystkie lekcje</h3><p class="muted" style="margin-top:0">Zaległa lekcja albo chęć powtórki? Wybierz z listy.</p>
    ${LESSONS.map((L, i) => `<button class="opt" data-l="${i}" style="font-size:16px">${esc(L.temat)}${p.doneIds && p.doneIds[L.id] ? ' <span style="color:var(--ok)">✓</span>' : ''}</button>`).join('')}</div>
-  <div class="card"><h3>Twoje 120 dni</h3><p class="muted" style="margin:0">Pomarańczowa kratka = lekcja zrobiona. Kreski = odpoczynek, przerywana ramka = święto.</p><div class="grid120">${cells}</div>
+  <div class="card"><h3>Twoje 120 dni</h3><p class="muted" style="margin:0">Fioletowa kratka = lekcja zrobiona. Kreski = odpoczynek, przerywana ramka = święto.</p><div class="grid120">${cells}</div>
    ${testDays ? `<p class="muted" style="margin-bottom:0">Lekcje przed startem planu: ${testDays}.</p>` : ''}</div>
   <div class="card"><div class="mood"><img src="${CAT.sleep}" alt="" width="96" height="96"><h3 style="margin:0">Dziś odpoczywam</h3></div><p class="muted">Choroba albo wyjazd? Użyj zamrożenia – seria nie przepadnie. Zostało w tym miesiącu: <b>${freezesLeft(p)}</b>.</p>
    <button id="rest" ${doneToday || rested || freezesLeft(p) < 1 ? 'disabled' : ''}>Użyj zamrożenia na dziś</button></div>
