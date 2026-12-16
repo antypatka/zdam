@@ -56,7 +56,7 @@ header .wrap{padding:10px 16px;display:flex;align-items:center;gap:10px}
 .pill{display:inline-flex;align-items:center;gap:4px;font-weight:900;font-size:18px}
 .flame{width:22px;height:26px}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:2px solid var(--line);z-index:5}
-nav .wrap{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
+nav .wrap{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}
 nav button{border:0;font-size:14px;min-height:48px;padding:6px 2px;border-radius:12px}
 nav button[aria-current=page]{background:var(--panel);color:var(--fire)}
 </style>
@@ -125,6 +125,9 @@ ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
 .rd{text-align:center;font-size:13px;opacity:.35;filter:grayscale(1)}.rd.on{opacity:1;filter:none}.rd.nx{opacity:.8;filter:none;outline:2px dashed var(--fire);border-radius:10px}.rd span{display:block}
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
 .bdg{text-align:center;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:3px;opacity:.75}.bdg.on{opacity:1}.bdg span{color:var(--soft);font-size:13px}
+.pinov{position:fixed;inset:0;background:rgba(20,20,24,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.pinbox{max-width:360px;width:100%}.pinin{display:block;width:100%;font-size:30px;letter-spacing:.5em;text-align:center;padding:10px;margin:8px 0;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
+.lnk{border:0;background:none;color:var(--soft);font-size:15px;min-height:44px;text-decoration:underline}
 .kupon{border:2px dashed var(--fire);border-radius:14px;padding:10px 14px;margin:10px 0;background:var(--panel)}.kupon.ok{border-style:solid;border-color:var(--line);opacity:.8}
 .kh{font-weight:800;color:var(--fire);letter-spacing:.04em;font-size:14px}.kok{margin-top:6px;font-size:15px;min-height:44px}
 .fld{display:block;margin:10px 0;font-weight:600}.fld input{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
@@ -289,6 +292,7 @@ let profiles = load('s8:profiles', DEFAULT_PROFILES.slice());
   const nm = (q.get('p') || '').trim().slice(0, 20);
   if (nm) { if (!profiles.includes(nm)) { profiles.push(nm); save('s8:profiles', profiles); } save('s8:current', nm); }
   if (q.get('rodzic')) save('s8:parent', '1');
+  if (q.get('nowypin') && crypto.subtle) crypto.subtle.digest('SHA-256', new TextEncoder().encode(q.get('nowypin'))).then(b => { if ([...new Uint8Array(b)].map(x => x.toString(16).padStart(2,'0')).join('') === '478a5a43954804395dc4fc40e13c2b0a6d073051c692a6e8aa160e1826c8b455') { save('s8:pin', ''); alert('PIN rodzica został skasowany. Ustaw nowy w Nagrody → Dla rodzica.'); } });
   if (location.search) history.replaceState(null, '', location.pathname);
 } catch(e) {} })();
 const KEY = () => load('s8:key', '');
@@ -392,7 +396,7 @@ const kuponHtml = (k, big) => { const who = prizes().who || 'mamy';
    : `<p style="margin:6px 0">${big ? '<b>Idź teraz do ' + esc(who) + ' i pokaż ten ekran!</b><br>' : 'Do odebrania u ' + esc(who) + '. '}Powiedz hasło: <b>„Kotek przyniósł prezent!”</b></p>
    <p style="margin:6px 0">Czeka na Ciebie: <b>${esc(k.txt || 'niespodzianka – zobaczysz!')}</b></p>
    <button class="kok" data-kn="${k.n}">Rodzic: potwierdzam odbiór ✓</button>`}</div>`; };
-function bindKupony(p) { app.querySelectorAll('[data-kn]').forEach(b => b.onclick = () => { const k = (p.kupony || []).find(x => x.n === +b.dataset.kn); if (!k) return; k.ok = today(); putP(current, p); SFX.chime(false); render(); }); }
+function bindKupony(p) { app.querySelectorAll('[data-kn]').forEach(b => b.onclick = () => askPin(() => { const k = (p.kupony || []).find(x => x.n === +b.dataset.kn); if (!k) return; k.ok = today(); putP(current, p); SFX.chime(false); render(); }, 'Potwierdzenie, że nagroda została odebrana.')); }
 const rewardHtml = x => x.type === 'b'
   ? `<div class="rwi">${badgeSvg(x, true, 72)}<div><b>Odznaka: ${esc(x.name)}</b><br><span class="muted">${esc(x.desc)}</span></div></div>`
   : `<div class="rwi"><img src="${CAT[x.img]}" alt="" width="84" height="84"><div><b>${esc(x.name)} – za ${x.n}. dzień nauki!</b><br><span class="muted">${esc(mDesc(x))}</span></div></div>${x.kupon ? kuponHtml(x.kupon, true) : ''}`;
@@ -437,6 +441,7 @@ function head() {
   $('#xpPill').textContent = p ? `${p.xp} XP` : '';
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
   document.querySelector('nav').style.display = run ? 'none' : '';
+  const rb = document.querySelector('nav [data-tab="rodzic"]'); if (rb) rb.style.display = canParent() ? '' : 'none';
 }
 function render() { head(); app.className = 'wrap ' + (run ? 'run' : !current ? 'profiles' : tab); if (run) return renderRun(); if (!current) return renderProfiles(); ({dzis:renderToday, plan:renderPlan, sciaga:renderSheet, rodzic:renderParent, nagrody:renderRewards})[tab](); window.scrollTo(0,0); }
 
@@ -723,6 +728,35 @@ function renderSheet() {
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { setSubj(b.dataset.s); renderSheet(); });
 }
 
+// ---------- tryb rodzica i PIN
+let parentOk = false;
+const isParentDev = () => !!load('s8:parent', '') || new URLSearchParams(INIT_Q).get('rodzic') === '1';
+const canParent = () => isParentDev() || parentOk;
+const pinHash = v => { let h = 5381; for (const ch of 'zdam-kot:' + v) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+function askPin(onOk, why) {
+  if (isParentDev()) return onOk();
+  const has = !!load('s8:pin', '');
+  const ov = document.createElement('div'); ov.className = 'pinov';
+  ov.innerHTML = `<div class="card pinbox" role="dialog" aria-modal="true" aria-labelledby="pinh"><h2 id="pinh" style="margin-top:0">🔒 ${has ? 'PIN rodzica' : 'Ustaw PIN rodzica'}</h2>
+   <p class="muted">${has ? esc(why) : 'Wymyśl 4 cyfry. Tylko z tym PIN-em da się potwierdzić odbiór nagrody i zmienić ustawienia rodzica na tym telefonie.'}</p>
+   <input id="pin1" class="pinin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="PIN">
+   ${has ? '' : '<input id="pin2" class="pinin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Powtórz PIN" placeholder="powtórz">'}
+   <p id="pinmsg" style="color:var(--bad);min-height:1.4em;margin:6px 0"></p>
+   <div class="row" style="gap:10px"><button id="pinno" style="flex:1">Anuluj</button><button id="pinok" style="flex:1;background:var(--graph);color:#f6f3ec;border-color:var(--graph)">OK</button></div></div>`;
+  document.body.appendChild(ov); const i1 = ov.querySelector('#pin1'); i1.focus();
+  const close = () => ov.remove();
+  ov.querySelector('#pinno').onclick = close;
+  const go = () => { const v = i1.value.trim(), msg = ov.querySelector('#pinmsg');
+    if (!/^\d{4}$/.test(v)) return msg.textContent = 'PIN to 4 cyfry.';
+    if (!has) { if (ov.querySelector('#pin2').value.trim() !== v) return msg.textContent = 'PIN-y się różnią.'; save('s8:pin', pinHash(v)); }
+    else if (pinHash(v) !== load('s8:pin', '')) { i1.value = ''; return msg.textContent = 'Zły PIN.'; }
+    close(); onOk(); };
+  ov.querySelector('#pinok').onclick = go;
+  ov.querySelectorAll('input').forEach(x => x.onkeydown = e => { if (e.key === 'Enter') go(); if (e.key === 'Escape') close(); });
+}
+const parentLink = () => isParentDev() ? '' : `<p style="text-align:center;margin:22px 0 8px"><button class="lnk" id="plock">🔒 Dla rodzica</button></p>`;
+function bindParentLink() { const b = $('#plock'); if (b) b.onclick = () => askPin(() => { parentOk = true; tab = 'rodzic'; render(); window.scrollTo(0,0); }, 'Wejście do ustawień rodzica.'); }
+
 // ---------- skarbiec kotka
 function renderRewards() {
   const p = getP(current), d = Object.keys(p.done).length, m = nextMilestone(d), rw = p.rw || {}, bd = p.badges || {};
@@ -740,8 +774,8 @@ function renderRewards() {
    ${gifts.length ? `<ul class="poj">${gifts.map(x => `<li><b>${esc(x.name)}</b> (${x.n}. dzień): ${esc(x.item)}</li>`).join('')}</ul>` : '<p class="muted">Pierwszy prezent czeka za 10. dzień nauki.</p>'}
    ${(p.kupony || []).some(k => k.ok) ? `<p style="margin-bottom:4px"><b>Odebrane kupony</b></p>${p.kupony.filter(k => k.ok).map(k => kuponHtml(k, false)).join('')}` : ''}
    <p class="muted" style="margin-bottom:0">Dodatkowe zamrożenia serii do wykorzystania: <b>${Math.max(0, (p.bonus || 0) - (p.bonusUsed || 0))}</b></p></div>
-  <div class="card"><h3 style="margin-top:0">Odznaki <span class="muted" style="font-weight:400">${Object.keys(bd).length}/${BADGES.length}</span></h3><div class="badges">${BADGES.map(b => `<div class="bdg ${bd[b.id] ? 'on' : ''}">${badgeSvg(b, !!bd[b.id])}<b>${esc(b.name)}</b><span>${esc(b.desc)}</span></div>`).join('')}</div></div>`;
-  bindKupony(p);
+  <div class="card"><h3 style="margin-top:0">Odznaki <span class="muted" style="font-weight:400">${Object.keys(bd).length}/${BADGES.length}</span></h3><div class="badges">${BADGES.map(b => `<div class="bdg ${bd[b.id] ? 'on' : ''}">${badgeSvg(b, !!bd[b.id])}<b>${esc(b.name)}</b><span>${esc(b.desc)}</span></div>`).join('')}</div></div>${parentLink()}`;
+  bindKupony(p); bindParentLink();
 }
 
 // ---------- parent ----------
@@ -776,6 +810,9 @@ function renderParent() {
     ${Object.entries(PRIZE_KEYS).map(([k, lab]) => `<label class="fld">${lab}<input data-pz="${k}" value="${esc(pz[k])}" placeholder="${k === 'fish' ? 'np. ulubiony deser (opcjonalnie)' : k === 'gift3' ? 'np. wyjście do kina' : 'np. nowy długopis'}"></label>`).join('')}
     <label class="row" style="gap:8px;margin:10px 0"><input type="checkbox" id="pzhide" ${pz.hide ? 'checked' : ''} style="width:22px;height:22px"> Niespodzianka – dziecko zobaczy nagrodę dopiero, gdy ją zdobędzie</label>
     <button id="pzsave">Zapisz nagrody</button><span id="pzok" class="muted" style="margin-left:8px"></span></div>`; })();
+  if (!isParentDev()) { app.insertAdjacentHTML('beforeend', `<div class="card"><h3 style="margin-top:0">PIN rodzica</h3><div class="row" style="gap:10px;flex-wrap:wrap"><button id="pinchg">Zmień PIN</button><button id="plockout">🔒 Zablokuj i wyjdź</button></div></div>`);
+    $('#pinchg').onclick = () => { save('s8:pin', ''); askPin(() => {}, ''); };
+    $('#plockout').onclick = () => { parentOk = false; tab = 'dzis'; render(); window.scrollTo(0,0); }; }
   $('#pzsave').onclick = () => { const o = {who: $('#pzwho').value.trim() || 'mamy', hide: $('#pzhide').checked}; app.querySelectorAll('[data-pz]').forEach(i => o[i.dataset.pz] = i.value.trim()); save('s8:prizes', o); $('#pzok').textContent = 'Zapisane ✓'; };
   addBackup();
   loadRemote();
@@ -796,7 +833,7 @@ async function loadRemote() {
 }
 
 // ---------- events ----------
-document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.tab; if (tab !== 'rodzic' && !isParentDev()) parentOk = false; render(); });
 $('#who').onclick = () => { if (run) return; current = null; save('s8:current', null); render(); };
 $('#snd').onclick = () => { save('s8:sound', !soundOn()); sndBtn(); if (soundOn()) SFX.meow(); };
 render();
