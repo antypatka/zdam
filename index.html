@@ -120,11 +120,14 @@ ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
 .subj button[aria-selected=true]{background:var(--graph);color:#f6f3ec}
 .subjnote{font-size:15px;margin:4px 2px 0}
 .nextrw{display:flex;gap:12px;align-items:center;width:100%;text-align:left;font-size:16px;margin:10px 0}
-.bar{display:block;height:10px;border-radius:6px;background:var(--line);margin:6px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--fire);border-radius:6px}
+.pbar{display:block;height:10px;border-radius:6px;background:var(--line);margin:6px 0 4px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--fire);border-radius:6px}
 .road{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:6px}
 .rd{text-align:center;font-size:13px;opacity:.35;filter:grayscale(1)}.rd.on{opacity:1;filter:none}.rd.nx{opacity:.8;filter:none;outline:2px dashed var(--fire);border-radius:10px}.rd span{display:block}
 .badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px}
 .bdg{text-align:center;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:3px;opacity:.75}.bdg.on{opacity:1}.bdg span{color:var(--soft);font-size:13px}
+.kupon{border:2px dashed var(--fire);border-radius:14px;padding:10px 14px;margin:10px 0;background:var(--panel)}.kupon.ok{border-style:solid;border-color:var(--line);opacity:.8}
+.kh{font-weight:800;color:var(--fire);letter-spacing:.04em;font-size:14px}.kok{margin-top:6px;font-size:15px;min-height:44px}
+.fld{display:block;margin:10px 0;font-weight:600}.fld input{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
 .rwcard{border-color:var(--fire);animation:roar .7s ease-out 1}.rwi{display:flex;gap:12px;align-items:center;margin:10px 0}
 .snd{margin-left:6px;border:0;background:none;font-size:20px;min-width:40px;min-height:40px;padding:0;box-shadow:none}
 .m-lion img{width:280px;height:280px;animation:roar .9s ease-out 1}
@@ -349,6 +352,9 @@ function milestone(n) {
 }
 const nextMilestone = d => { for (let n = d + 1; n < d + 11; n++) { const m = milestone(n); if (m) return m; } };
 const mDesc = m => m.img === 'fish' ? `Kotek dostaje rybkę! +${m.xp} XP` : `W środku: ${m.item}. +${m.xp} XP${m.freeze ? ' i dodatkowe zamrożenie serii!' : ''}`;
+const PRIZE_KEYS = {fish:'Rybka (co 5 dni)', gift1:'Mały prezencik (10., 40., 70. dzień…)', gift2:'Większy prezent (20., 50., 80. dzień…)', gift3:'MEGA prezent z kokardą (30., 60., 90. dzień…)'};
+const prizes = () => Object.assign({who:'mamy', fish:'', gift1:'', gift2:'', gift3:'', hide:true}, load('s8:prizes', {}));
+const realPrize = img => (prizes()[img] || '').trim();
 const isPL = id => String(id).startsWith('PL-');
 const BADGES = [
   {id:'first', g:'1', name:'Pierwszy krok', desc:'Ukończ pierwszą lekcję.', t:(p,c) => c.days >= 1},
@@ -373,14 +379,23 @@ function grantRewards(p, r, score, t) {
   if (score >= 1) p.lions = (p.lions || 0) + 1;
   const comeback = !!p.was0 && score >= .7; p.was0 = score <= .2 ? 1 : 0;
   const days = Object.keys(p.done).length;
-  for (let n = 5; n <= days; n += 5) if (!p.rw[n]) { const m = milestone(n); p.rw[n] = t; p.xp += m.xp; if (m.freeze) p.bonus = (p.bonus || 0) + 1; got.push({type:'m', ...m}); }
+  for (let n = 5; n <= days; n += 5) if (!p.rw[n]) { const m = milestone(n); p.rw[n] = t; p.xp += m.xp; if (m.freeze) p.bonus = (p.bonus || 0) + 1;
+    const real = realPrize(m.img); if (real || m.img !== 'fish') { m.kupon = {n, img: m.img, name: m.name, txt: real, got: t, ok: null}; (p.kupony ||= []).push(m.kupon); report({t:'kupon', k: m.name, x: real}); }
+    got.push({type:'m', ...m}); }
   const now = new Date(), c = {days, t, score, test: r.mode === 'test', comeback, h: now.getHours(), mi: now.getMinutes()};
   for (const b of BADGES) if (!p.badges[b.id] && b.t(p, c)) { p.badges[b.id] = t; got.push({type:'b', ...b}); }
   return got;
 }
+const kuponHtml = (k, big) => { const who = prizes().who || 'mamy';
+  return `<div class="kupon${k.ok ? ' ok' : ''}"><div class="kh">🎟 KUPON · ${esc(k.name)} · ${k.n}. dzień</div>
+   ${k.ok ? `<p style="margin:6px 0">Odebrany ${k.ok.slice(8)}.${k.ok.slice(5,7)}: <b>${esc(k.txt || 'niespodzianka')}</b> ✓</p>`
+   : `<p style="margin:6px 0">${big ? '<b>Idź teraz do ' + esc(who) + ' i pokaż ten ekran!</b><br>' : 'Do odebrania u ' + esc(who) + '. '}Powiedz hasło: <b>„Kotek przyniósł prezent!”</b></p>
+   <p style="margin:6px 0">Czeka na Ciebie: <b>${esc(k.txt || 'niespodzianka – zobaczysz!')}</b></p>
+   <button class="kok" data-kn="${k.n}">Rodzic: potwierdzam odbiór ✓</button>`}</div>`; };
+function bindKupony(p) { app.querySelectorAll('[data-kn]').forEach(b => b.onclick = () => { const k = (p.kupony || []).find(x => x.n === +b.dataset.kn); if (!k) return; k.ok = today(); putP(current, p); SFX.chime(false); render(); }); }
 const rewardHtml = x => x.type === 'b'
   ? `<div class="rwi">${badgeSvg(x, true, 72)}<div><b>Odznaka: ${esc(x.name)}</b><br><span class="muted">${esc(x.desc)}</span></div></div>`
-  : `<div class="rwi"><img src="${CAT[x.img]}" alt="" width="84" height="84"><div><b>${esc(x.name)} – za ${x.n}. dzień nauki!</b><br><span class="muted">${esc(mDesc(x))}</span></div></div>`;
+  : `<div class="rwi"><img src="${CAT[x.img]}" alt="" width="84" height="84"><div><b>${esc(x.name)} – za ${x.n}. dzień nauki!</b><br><span class="muted">${esc(mDesc(x))}</span></div></div>${x.kupon ? kuponHtml(x.kupon, true) : ''}`;
 
 // ---------- math parsing ----------
 const normTxt = s => String(s).toLowerCase().replace(/[−–—]/g,'-').replace(/[·×]/g,'*').replace(/:/g,'/').replace(/,/g,'.').replace(/\s+/g,' ').trim();
@@ -447,7 +462,7 @@ function renderToday() {
    <p class="muted">${doneToday ? 'Dzisiejsza lekcja zrobiona – seria bezpieczna!' : rested ? 'Dziś odpoczynek – seria nie przepada.' : 'Zrób dzisiejszą lekcję, żeby seria nie przepadła.'}</p></div>
   <div class="subj" role="tablist" aria-label="Przedmiot">${Object.entries(SUBJ).map(([k, v]) => `<button role="tab" data-s="${k}" aria-selected="${k === subj}">${v.name}${subjDone(k) ? ' ✓' : ''}</button>`).join('')}</div>
   ${(() => { const d = Object.keys(p.done).length, m = nextMilestone(d), prev = m.n - (m.img === 'fish' ? 5 : 5), left = m.n - d;
-     return `<button class="card nextrw" data-tabgo="nagrody"><img src="${CAT[m.img]}" alt="" width="56" height="56"><span style="flex:1;text-align:left"><b>${left === 1 ? 'Jeszcze 1 dzień' : `Jeszcze ${left} dni`}</b> do nagrody: ${esc(m.name.toLowerCase())}<span class="bar"><i style="width:${Math.round((5 - left) / 5 * 100)}%"></i></span><span class="muted" style="font-size:14px">Ukończone dni: ${d} · zobacz skarbiec ›</span></span></button>`; })()}
+     return `<button class="card nextrw" data-tabgo="nagrody"><img src="${CAT[m.img]}" alt="" width="56" height="56"><span style="flex:1;text-align:left"><b>${left === 1 ? 'Jeszcze 1 dzień' : `Jeszcze ${left} dni`}</b> do nagrody: ${esc(m.name.toLowerCase())}<span class="pbar"><i style="width:${Math.round((5 - left) / 5 * 100)}%"></i></span><span class="muted" style="font-size:14px">Ukończone dni: ${d} · zobacz skarbiec ›</span></span></button>`; })()}
   <p class="muted subjnote">Wybierz przedmiot. Seria rośnie po lekcji z <b>dowolnego</b> z nich. Egzamin: ${S().exam}.</p>
   ${saved ? `<div class="card" style="border-color:var(--fire)"><h3>Masz rozpoczętą: ${esc(saved.title)}</h3><button class="big" id="resume">Kontynuuj (krok ${saved.i + 1} z ${saved.items.length})</button></div>` : ''}
   ${plan.type === 'test' ? testCard(p, true, plan.filter) : plan.type === 'lesson' ? `<div class="card" style="border-color:var(--fire)"><span class="tag">Dzisiejsza lekcja · ${dmy(t)}</span><h2 style="margin-top:8px">${esc(S().LESSONS[plan.idx].temat)}</h2>
@@ -687,7 +702,7 @@ function finish() {
    <div><div style="font-size:32px;font-weight:900">${min}</div>min</div></div></div>
   ${r.errs.length ? `<div class="card"><h3>Dzisiejsze potknięcia</h3><p>${r.errs.map(esc).join(', ')}.</p><p class="muted">Te zadania wrócą jutro w powtórce.</p></div>` : ''}
   <button class="big" id="home">Wróć do ekranu głównego</button>`;
-  $('#home').onclick = () => { tab = 'dzis'; render(); };
+  bindKupony(p); $('#home').onclick = () => { tab = 'dzis'; render(); };
 }
 
 // ---------- plan ----------
@@ -714,15 +729,19 @@ function renderRewards() {
   const got = Object.keys(rw).map(Number).sort((a, b) => a - b).map(milestone);
   const fish = got.filter(x => x.img === 'fish').length, gifts = got.filter(x => x.img !== 'fish');
   let road = '';
-  for (let n = 5; n <= 120; n += 5) { const x = milestone(n), on = !!rw[n]; road += `<div class="rd ${on ? 'on' : ''} ${n === m.n ? 'nx' : ''}" title="${esc(x.name)} – ${n}. dzień"><img src="${CAT[x.img]}" alt="" width="44" height="44"><span>${n}</span></div>`; }
+  const pz = prizes();
+  for (let n = 5; n <= 120; n += 5) { const x = milestone(n), on = !!rw[n], real = realPrize(x.img); road += `<div class="rd ${on ? 'on' : ''} ${n === m.n ? 'nx' : ''}" title="${esc(x.name)} – ${n}. dzień${real && !pz.hide ? ': ' + esc(real) : real ? ': niespodzianka od ' + esc(pz.who) : ''}"><img src="${CAT[x.img]}" alt="" width="44" height="44"><span>${n}</span></div>`; }
   app.innerHTML = `<h1 style="margin-top:16px">Skarbiec kotka</h1>
-  <div class="card nextrw" style="cursor:default"><img src="${CAT[m.img]}" alt="" width="72" height="72"><span style="flex:1"><b>Ukończone dni: ${d}</b><br>Następna nagroda za ${m.n}. dzień: ${esc(m.name.toLowerCase())}<span class="bar"><i style="width:${Math.round((5 - (m.n - d)) / 5 * 100)}%"></i></span></span></div>
+  <div class="card nextrw" style="cursor:default"><img src="${CAT[m.img]}" alt="" width="72" height="72"><span style="flex:1"><b>Ukończone dni: ${d}</b><br>Następna nagroda za ${m.n}. dzień: ${esc(m.name.toLowerCase())}<span class="pbar"><i style="width:${Math.round((5 - (m.n - d)) / 5 * 100)}%"></i></span></span></div>
   <div class="card"><h3 style="margin-top:0">Droga nagród</h3><p class="muted" style="margin-top:0">Co 5 dni rybka, co 10 – prezent, co 30 – mega prezent z kokardą i dodatkowe zamrożenie serii.</p><div class="road">${road}</div></div>
+  ${(p.kupony || []).some(k => !k.ok) ? `<div class="card"><h3 style="margin-top:0">Kupony do odebrania u ${esc(pz.who)}</h3>${p.kupony.filter(k => !k.ok).map(k => kuponHtml(k, false)).join('')}</div>` : ''}
   <div class="card"><h3 style="margin-top:0">Zdobyte</h3>
    <div class="row" style="gap:16px;flex-wrap:wrap"><div class="mood"><img src="${CAT.fish}" alt="" width="56" height="56"><b style="font-size:22px">× ${fish}</b></div><div class="mood"><img src="${CAT.lion}" alt="" width="56" height="56"><b style="font-size:22px">× ${p.lions || 0}</b><span class="muted">razy 100%</span></div></div>
    ${gifts.length ? `<ul class="poj">${gifts.map(x => `<li><b>${esc(x.name)}</b> (${x.n}. dzień): ${esc(x.item)}</li>`).join('')}</ul>` : '<p class="muted">Pierwszy prezent czeka za 10. dzień nauki.</p>'}
+   ${(p.kupony || []).some(k => k.ok) ? `<p style="margin-bottom:4px"><b>Odebrane kupony</b></p>${p.kupony.filter(k => k.ok).map(k => kuponHtml(k, false)).join('')}` : ''}
    <p class="muted" style="margin-bottom:0">Dodatkowe zamrożenia serii do wykorzystania: <b>${Math.max(0, (p.bonus || 0) - (p.bonusUsed || 0))}</b></p></div>
   <div class="card"><h3 style="margin-top:0">Odznaki <span class="muted" style="font-weight:400">${Object.keys(bd).length}/${BADGES.length}</span></h3><div class="badges">${BADGES.map(b => `<div class="bdg ${bd[b.id] ? 'on' : ''}">${badgeSvg(b, !!bd[b.id])}<b>${esc(b.name)}</b><span>${esc(b.desc)}</span></div>`).join('')}</div></div>`;
+  bindKupony(p);
 }
 
 // ---------- parent ----------
@@ -750,7 +769,14 @@ function renderParent() {
      ${Object.keys(p.tests || {}).length ? `<p style="margin:8px 0 0">Mini-testy: ${Object.entries(p.tests).sort((a,b) => a[0].slice(-10) < b[0].slice(-10) ? 1 : -1).slice(0,4).map(([d,x]) => `<b>${x.pts}/${x.max}</b> ${d.startsWith('pol:') ? 'polski' : 'matma'} (${d.slice(-2)}.${d.slice(-5,-3)})`).join(' · ')}</p>` : ''}
      <p style="margin-bottom:4px">${p.xp} XP · ${Object.keys(p.done).length} lekcji · ${totalMin} min nauki${acc !== null ? ` · ${acc}% zadań za 1. razem` : ''}</p>
      ${errs.length ? `<p style="margin:8px 0 4px"><b>Rodzaje błędów</b></p>${errs.map(([e,c]) => `<div class="bar"><span>${esc(e)}</span><span><em style="width:${c/maxE*100}%"></em></span><span>${c}</span></div>`).join('')}` : '<p class="muted">Brak błędów do pokazania.</p>'}</div>`;
-  }).join('');
+  }).join('') + (() => { const pz = prizes();
+    return `<div class="card"><h2 style="margin-top:0">Prawdziwe nagrody od rodzica</h2>
+    <p class="muted">Gdy dziecko zdobędzie prezent w aplikacji, dostaje <b>kupon</b>: „Idź do ${esc(pz.who)} i pokaż ten ekran. Hasło: Kotek przyniósł prezent!”. Wpisz, co dostaje (puste pole = niespodzianka). Ustawienia dotyczą profili na <b>tym</b> telefonie – wpisz je raz na telefonie każdej córki.</p>
+    <label class="fld">Po nagrodę idzie się do (kogo?) <input id="pzwho" value="${esc(pz.who)}" placeholder="mamy"></label>
+    ${Object.entries(PRIZE_KEYS).map(([k, lab]) => `<label class="fld">${lab}<input data-pz="${k}" value="${esc(pz[k])}" placeholder="${k === 'fish' ? 'np. ulubiony deser (opcjonalnie)' : k === 'gift3' ? 'np. wyjście do kina' : 'np. nowy długopis'}"></label>`).join('')}
+    <label class="row" style="gap:8px;margin:10px 0"><input type="checkbox" id="pzhide" ${pz.hide ? 'checked' : ''} style="width:22px;height:22px"> Niespodzianka – dziecko zobaczy nagrodę dopiero, gdy ją zdobędzie</label>
+    <button id="pzsave">Zapisz nagrody</button><span id="pzok" class="muted" style="margin-left:8px"></span></div>`; })();
+  $('#pzsave').onclick = () => { const o = {who: $('#pzwho').value.trim() || 'mamy', hide: $('#pzhide').checked}; app.querySelectorAll('[data-pz]').forEach(i => o[i.dataset.pz] = i.value.trim()); save('s8:prizes', o); $('#pzok').textContent = 'Zapisane ✓'; };
   addBackup();
   loadRemote();
 }
@@ -765,7 +791,7 @@ async function loadRemote() {
     const names = Object.keys(by);
     if (!$('#remote')) return;
     $('#remote').innerHTML = `<div class="card"><h3>Dziś z telefonów dziewczyn</h3>${names.length ? names.map(n => { const d = by[n].find(e => e.t === 'done' || e.t === 'test'), r = by[n].find(e => e.t === 'rest');
-      return `<div class="${d || r ? 'calm' : 'alert'}"><b>${esc(n)}</b>: ${d ? `zrobione${by[n].some(e => e.s === 'pol') ? (by[n].some(e => e.s !== 'pol' && (e.t === 'done' || e.t === 'test')) ? ' (matma + polski)' : ' (polski)') : ''} (${esc(d.m)} min, ${esc(d.a)}% za 1. razem${d.t === 'test' ? `, mini-test ${esc(d.pts)}/${esc(d.max)} pkt` : ''})` : r ? 'dzień odpoczynku' : 'jeszcze nie'}</div>`; }).join('') : '<p class="muted">Dziś jeszcze żadna lekcja. Powiadomienie o 20:00 przyjdzie, jeśli któraś nie zrobi lekcji.</p>'}</div>`;
+      return `<div class="${d || r ? 'calm' : 'alert'}"><b>${esc(n)}</b>: ${d ? `zrobione${by[n].some(e => e.s === 'pol') ? (by[n].some(e => e.s !== 'pol' && (e.t === 'done' || e.t === 'test')) ? ' (matma + polski)' : ' (polski)') : ''} (${esc(d.m)} min, ${esc(d.a)}% za 1. razem${d.t === 'test' ? `, mini-test ${esc(d.pts)}/${esc(d.max)} pkt` : ''})` : r ? 'dzień odpoczynku' : 'jeszcze nie'}${by[n].filter(e => e.t === 'kupon').map(e => `<br>🎟 Zdobyła kupon: <b>${esc(e.k)}</b>${e.x ? ' – ' + esc(e.x) : ''}. Przyjdzie po odbiór!`).join('')}</div>`; }).join('') : '<p class="muted">Dziś jeszcze żadna lekcja. Powiadomienie o 20:00 przyjdzie, jeśli któraś nie zrobi lekcji.</p>'}</div>`;
   } catch(e) { if ($('#remote')) $('#remote').innerHTML = '<p class="muted">Nie udało się pobrać danych – sprawdź internet.</p>'; }
 }
 
