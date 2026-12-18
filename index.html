@@ -128,6 +128,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
 .pinov{position:fixed;inset:0;background:rgba(20,20,24,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .pinbox{max-width:360px;width:100%}.pinin{display:block;width:100%;font-size:30px;letter-spacing:.5em;text-align:center;padding:10px;margin:8px 0;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
 .lnk{border:0;background:none;color:var(--soft);font-size:15px;min-height:44px;text-decoration:underline}
+.kb{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.kbk{min-height:40px;min-width:44px;padding:4px 10px;font-size:18px;font-weight:600;border-radius:10px;background:var(--panel)}.kbu .kbk{font-size:15px;min-width:0}
 .rescue{border-color:var(--fire);background:linear-gradient(180deg,var(--card),var(--panel))}
 .kupon{border:2px dashed var(--fire);border-radius:14px;padding:10px 14px;margin:10px 0;background:var(--panel)}.kupon.ok{border-style:solid;border-color:var(--line);opacity:.8}
 .kh{font-weight:800;color:var(--fire);letter-spacing:.04em;font-size:14px}.kok{margin-top:6px;font-size:15px;min-height:44px}
@@ -264,6 +265,22 @@ const SFX = {
     voice(c, t + 0.5, 0.6, [[0, 600], [0.35, 820], [1, 540]], [[0, 500, 1100], [0.3, 1000, 1800], [1, 450, 850]], 0.28); }
 };
 function sndBtn() { const b = $('#snd'); if (!b) return; const on = soundOn(); b.textContent = on ? '🔊' : '🔇'; b.setAttribute('aria-pressed', on); b.title = on ? 'Dźwięk włączony' : 'Dźwięk wyłączony'; }
+
+// pasek symboli: wstawia znak do ostatnio używanego pola
+let lastInp = null;
+document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('#app input[type=text]')) lastInp = e.target; });
+document.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.kbk')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.kbk'); if (!b) return;
+  const inputs = [...document.querySelectorAll('#app input[type=text]:not([disabled])')]; if (!inputs.length) return;
+  let el = lastInp && document.contains(lastInp) && !lastInp.disabled ? lastInp : inputs.find(i => !i.value) || inputs[0];
+  if (b.dataset.unit) {
+    if (!/^(u\d+|unit)$/.test(el.id)) { const m = el.id.match(/^k(\d+)$/); el = document.getElementById(m ? 'u' + m[1] : 'unit') || inputs.find(i => /^(u\d+|unit)$/.test(i.id) && !i.value) || el; }
+    if (!/^(u\d+|unit)$/.test(el.id)) return; el.value = b.dataset.unit; el.focus(); lastInp = el; return;
+  }
+  const v = b.dataset.ins === '−' ? '-' : b.dataset.ins, a = el.selectionStart ?? el.value.length, z = el.selectionEnd ?? el.value.length;
+  el.value = el.value.slice(0, a) + v + el.value.slice(z); el.focus(); try { el.setSelectionRange(a + v.length, a + v.length); } catch(_) {} lastInp = el;
+});
 
 function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -680,9 +697,17 @@ function value(s) {
 }
 // odpowiedź ucznia: sama liczba (całkowita, dziesiętna, ułamek a/b, liczba mieszana), bez przepisanego działania
 const plainNum = s => /^[+-]?(\d+(\.\d+)?|\.\d+|\d+\/\d+|\d+ \d+\/\d+)$/.test(normTxt(s).replace(/(\d) (?=\d{3}(?![\d\/]))/g, '$1').replace(/^([+-]) /, '$1').replace(/ ?\/ ?/g, '/'));
-const same = (a, b) => { if (!plainNum(a)) return false; const x = value(normTxt(a).replace(/(\d) (?=\d{3}(?![\d\/]))/g, '$1').replace(/^\+ ?/, '').replace(/^(-?) ?\./, '$10.').replace(/^- /, '-')), y = value(b); return !!(x && y && x.n*y.d === y.n*x.d); };
+const same = (a, b) => { a = String(a).replace(/\s*%$/, ''); const rv = rootVal(a); if (rv !== null) { const y = value(b); return !!y && Math.abs(rv - y.n / y.d) < 1e-9; } if (!plainNum(a)) return false; const x = value(normTxt(a).replace(/(\d) (?=\d{3}(?![\d\/]))/g, '$1').replace(/^\+ ?/, '').replace(/^(-?) ?\./, '$10.').replace(/^- /, '-')), y = value(b); return !!(x && y && x.n*y.d === y.n*x.d); };
 const squash = s => normTxt(s).replace(/^\+/, '').replace(/^([-]) /, '$1').replace(/ ?\/ ?/g, '/').replace(/^\./, '0.');
 const UNITS = {'%':['%','procent','procent.','proc','proc.'], 'p.p.':['p.p.','pp','p.p','pkt proc.','punkty procentowe','punktów procentowych','punkty proc.'], g:['g','gram','gramy','gramów'], kg:['kg'], 'zł':['zł','zl','złotych','zlotych','pln'], h:['h','godz','godz.','godziny','godzin','godzina'], m:['m','metry','metrów','metrow'], km:['km'], cm:['cm'], l:['l','litr','litra','litry','litrów','litrow','dm3','dm³'], 'cm²':['cm2','cm²','cm^2'], 'cm³':['cm3','cm³','cm^3'], 'm²':['m2','m²','m^2'], s:['s','sek','sekund','sekundy','sekunda'], min:['min','minut','minuty','minuta'], mm:['mm'], 'dm²':['dm2','dm²'], 'km²':['km2','km²'], 'km/h':['km/h','kmh','km/godz'], '°C':['°c','° c','c','st','st.','stopni','stopnie','stopień','stopnia','stopni c'], lat:['lat','lata','rok','roku','latach']};
+const ALLU = Object.values(UNITS).flat().sort((a, b) => b.length - a.length);
+// "25%", "12 km", "48 cm³" -> ['25', '%']
+function splitUnit(v) { const t = String(v).trim(); const low = t.toLowerCase();
+  for (const u of ALLU) { if (low.endsWith(u) && /[\d\s)]$/.test(low.slice(0, -u.length) || 'x')) { const n = t.slice(0, t.length - u.length).trim(); if (n && /\d/.test(n)) return [n, t.slice(t.length - u.length)]; } }
+  return [t, '']; }
+// pierwiastki: "√16", "2√10", "∛27", "sqrt(16)"
+function rootVal(s) { const m = normTxt(s).replace(/sqrt\(?(\d+(?:\.\d+)?)\)?/, '√$1').replace(/cbrt\(?(\d+(?:\.\d+)?)\)?/, '∛$1').match(/^(-?)(\d+(?:\.\d+)?)?\s*\*?\s*([√∛])\s*\(?(\d+(?:\.\d+)?)\)?$/);
+  if (!m) return null; const k = m[2] ? +m[2] : 1, r = m[3] === '√' ? Math.sqrt(+m[4]) : Math.cbrt(+m[4]); return (m[1] ? -1 : 1) * k * r; }
 const unitOk = (want, got) => { const g = normTxt(got).replace(/\.$/,''); return (UNITS[want] || [want.toLowerCase()]).includes(g); };
 
 // ---------- render shell ----------
@@ -848,8 +873,9 @@ function taskHtml(z, retry, test) {
   if (z.typ === 'wiele') h += z.wiersze.map((w,i) => `<div style="margin:12px 0"><div style="font-weight:600">${esc(w.p)}</div>${w.o.map(o => `<button class="opt wb" data-i="${i}" data-v="${esc(o[0])}">${esc(o)}</button>`).join('')}</div>`).join('');
   if (z.typ === 'znajdz_blad') h += z.linie.map((l,i) => `<button class="opt line" data-o="${i+1}"><span class="muted">${i+1}.</span> ${esc(l)}</button>`).join('');
   const rootNote = /[√∛]/.test(z.tresc + JSON.stringify(z.kroki || '')) ? `<p class="muted" style="font-size:15px">∛ = pierwiastek 3. stopnia (sześcienny), √ = kwadratowy. Znaku pierwiastka nie wpisujesz – podaj sam wynik liczbą.</p>` : '';
-  if (z.typ === 'liczba') h += `${rootNote}${z.format ? `<p class="muted">${esc(z.format)}</p>` : ''}<input type="text" id="ans" autocomplete="off" aria-label="Wynik">${z.jednostka ? `<input type="text" id="unit" placeholder="jednostka" aria-label="Jednostka" style="margin-top:8px">` : ''}`;
-  if (z.typ === 'kroki') h += rootNote + z.kroki.map((k,i) => `<div style="margin:12px 0"><label for="k${i}"><b>${i+1}.</b> ${esc(k.polecenie)}</label><div class="row" style="margin-top:6px"><input type="text" id="k${i}" autocomplete="off" style="flex:3">${k.jednostka ? `<input type="text" id="u${i}" placeholder="jednostka" aria-label="Jednostka" style="flex:1">` : ''}</div></div>`).join('') +
+  const kb = withU => `<div class="kb" aria-label="Symbole">${['%', '√', '∛', '−', '/', ',', '²', '³', '(', ')'].map(x => `<button type="button" class="kbk" data-ins="${x}">${x}</button>`).join('')}</div>${withU ? `<div class="kb kbu" aria-label="Jednostki"><span class="muted" style="font-size:13px;align-self:center">jednostka:</span>${['%', 'p.p.', 'zł', 'cm', 'cm²', 'cm³', 'm', 'm²', 'km', 'km/h', 'h', 'min', 's', 'kg', 'g', 'l', '°C'].map(x => `<button type="button" class="kbk" data-unit="${x}">${x}</button>`).join('')}</div>` : ''}`;
+  if (z.typ === 'liczba') h += `${rootNote}${z.format ? `<p class="muted">${esc(z.format)}</p>` : ''}<input type="text" id="ans" autocomplete="off" aria-label="Wynik">${z.jednostka ? `<input type="text" id="unit" placeholder="jednostka" aria-label="Jednostka" style="margin-top:8px">` : ''}${kb(!!z.jednostka)}`;
+  if (z.typ === 'kroki') h += rootNote + z.kroki.map((k,i) => `<div style="margin:12px 0"><label for="k${i}"><b>${i+1}.</b> ${esc(k.polecenie)}</label><div class="row" style="margin-top:6px"><input type="text" id="k${i}" autocomplete="off" style="flex:3">${k.jednostka ? `<input type="text" id="u${i}" placeholder="jednostka" aria-label="Jednostka" style="flex:1">` : ''}</div></div>`).join('') + kb(z.kroki.some(k => k.jednostka)) +
     `<div class="card" style="background:var(--panel)"><b>Zanim sprawdzisz:</b>${CHECKLIST.map((c,i) => `<label class="check"><input type="checkbox" class="cl"> ${esc(c)}</label>`).join('')}</div>`;
   if (z.wskazowka && !test) h += `<button id="hint" style="margin-top:10px">Wskazówka (−5 XP)</button><p id="hintTxt" class="muted"></p>`;
   return h;
@@ -883,7 +909,8 @@ function check(it) {
   if (z.typ === 'pf') { if (!s.pf || s.pf.filter(Boolean).length < z.zdania.length) return need('Zaznacz „Prawda” albo „Fałsz” przy każdym zdaniu.'); ok = z.odpowiedz.every((v,i) => s.pf[i] === v); }
   if (z.typ === 'wiele') { if (!s.w || s.w.filter(Boolean).length < z.wiersze.length) return need('Wybierz odpowiedź w każdym wierszu.'); ok = z.odpowiedz.every((v,i) => s.w[i] === v); }
   if (z.typ === 'liczba') {
-    const v = $('#ans').value; if (!v.trim()) return need('Wpisz wynik, a potem kliknij „Sprawdź”.');
+    let v = $('#ans').value; if (!v.trim()) return need('Wpisz wynik, a potem kliknij „Sprawdź”.');
+    { const [n, u] = splitUnit(v); if (u) { v = n; if ($('#unit') && !$('#unit').value.trim()) $('#unit').value = u; } }
     if (z.akceptowane && z.format) ok = z.akceptowane.some(a => squash(a) === squash(v));
     else ok = same(v, z.odpowiedz);
     if (!ok && z.format && same(v, z.odpowiedz)) detail = 'Wartość się zgadza, ale zapis nie jest taki, o jaki prosi polecenie.';
@@ -894,7 +921,8 @@ function check(it) {
     if (z.kroki.some((k,i) => !$('#k'+i).value.trim())) return need('Uzupełnij wszystkie kroki zadania.');
     let good = 0;
     z.kroki.forEach((k,i) => {
-      const v = $('#k'+i).value; let o = false;
+      let v = $('#k'+i).value; let o = false;
+      { const [n, u] = splitUnit(v); if (u) { v = n; if ($('#u'+i) && !$('#u'+i).value.trim()) $('#u'+i).value = u; } }
       if (k.mianownik) o = same(v, k.wartosc) && (v.match(/\/\s*(\d+)/g) || []).every(m => m.replace(/\D/g,'') === String(k.mianownik)) && /\//.test(v);
       else o = same(v, k.wartosc || k.odpowiedz);
       if (o && k.jednostka) o = unitOk(k.jednostka, $('#u'+i).value);
