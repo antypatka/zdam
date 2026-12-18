@@ -128,6 +128,7 @@ ol.steps{padding-left:22px}ol.steps li{margin:4px 0}
 .pinov{position:fixed;inset:0;background:rgba(20,20,24,.55);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .pinbox{max-width:360px;width:100%}.pinin{display:block;width:100%;font-size:30px;letter-spacing:.5em;text-align:center;padding:10px;margin:8px 0;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
 .lnk{border:0;background:none;color:var(--soft);font-size:15px;min-height:44px;text-decoration:underline}
+.rescue{border-color:var(--fire);background:linear-gradient(180deg,var(--card),var(--panel))}
 .kupon{border:2px dashed var(--fire);border-radius:14px;padding:10px 14px;margin:10px 0;background:var(--panel)}.kupon.ok{border-style:solid;border-color:var(--line);opacity:.8}
 .kh{font-weight:800;color:var(--fire);letter-spacing:.04em;font-size:14px}.kok{margin-top:6px;font-size:15px;min-height:44px}
 .fld{display:block;margin:10px 0;font-weight:600}.fld input{display:block;width:100%;margin-top:4px;font:inherit;font-weight:400;padding:10px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg)}
@@ -313,7 +314,8 @@ function mergeP(name, d) {
   for (const r of (d.rest || [])) if (!p.rest.includes(r)) p.rest.push(r);
   for (const [k, v] of Object.entries(d.errs || {})) p.errs[k] = Math.max(p.errs[k] || 0, v);
   for (const k of ['doneIds','tests','arkusze','review']) p[k] = Object.assign({}, d[k] || {}, p[k] || {});
-  for (const k of ['rw','badges']) p[k] = Object.assign({}, d[k] || {}, p[k] || {});
+  for (const k of ['rw','badges','pewSeen']) p[k] = Object.assign({}, d[k] || {}, p[k] || {});
+  p.rescues = [...new Set([...(d.rescues || []), ...(p.rescues || [])])];
   for (const k of ['lions','bonus','bonusUsed']) p[k] = Math.max(p[k] || 0, d[k] || 0);
   p.firstTry = Math.max(p.firstTry || 0, d.firstTry || 0); p.attempts = Math.max(p.attempts || 0, d.attempts || 0);
   putP(name, p);
@@ -343,6 +345,267 @@ function streakOf(p) {
 }
 const usedMonth = p => { const m = today().slice(0,7); return p.rest.filter(r => r.startsWith(m)).length; };
 const freezesLeft = p => Math.max(0, 2 - usedMonth(p)) + Math.max(0, (p.bonus || 0) - (p.bonusUsed || 0));
+
+// ---------- generator pewniaków (koło ratunkowe): te same typy zadań CKE, nowe liczby i inne konteksty ----------
+const GEN = (() => {
+  const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  const r2 = x => Math.round(x * 100) / 100;
+  const r4 = x => Math.round(x * 10000) / 10000;
+  const exact2 = x => Math.abs(Math.round(x * 100) - x * 100) < 1e-6;   // co najwyżej 2 miejsca po przecinku
+  const mi = s => String(s).replace(/^-/, '−');                         // znak minus typograficzny
+  const f = x => mi(String(r2(x)).replace('.', ','));                   // 2.5 -> "2,5"
+  const f4 = x => mi(String(r4(x)).replace('.', ','));                  // 0.375 -> "0,375"
+  const zl = x => Number.isInteger(r2(x)) ? String(r2(x)) : r2(x).toFixed(2).replace('.', ',');
+  const par = x => x < 0 ? `(${f(x)})` : f(x);                          // liczba ujemna w nawiasie
+  const frac = (a, b) => { const g = gcd(a, b); return `${a / g}/${b / g}`; };
+  // odmiana rzeczownika po liczebniku: 1 kula, 2 kule, 5 kul
+  const pl = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
+  const SUP = {0:'⁰',1:'¹',2:'²',3:'³',4:'⁴',5:'⁵',6:'⁶',7:'⁷',8:'⁸',9:'⁹'};
+  const sup = n => String(n).split('').map(d => SUP[d]).join('');
+  const uid = s => `GEN-${s}-${Date.now().toString(36)}${ri(100, 999)}`;
+  const ORD = {2:'drugą', 3:'trzecią', 4:'czwartą', 5:'piątą', 6:'szóstą'};
+  // opcje A–D: poprawna + 3 różne dystraktory, losowa kolejność
+  function abcd(ok, wrong) {
+    const ds = [...new Set(wrong.filter(w => w !== ok))].slice(0, 3);
+    if (ds.length < 3) throw new Error('za mało dystraktorów');
+    const all = [ok, ...ds].sort(() => Math.random() - .5), L = 'ABCD';
+    return {opcje: all.map((o, i) => `${L[i]}. ${o}`), odpowiedz: L[all.indexOf(ok)]};
+  }
+
+  const G = {
+    SRED() {
+      const v = pick(['liczby', 'oceny', 'temp']);
+      if (v === 'oceny') {
+        const [kto, z] = pick([['Ola', 'a'], ['Zuzia', 'a'], ['Lena', 'a'], ['Kuba', ''], ['Staś', ''], ['Antek', '']]);
+        for (;;) { const n = ri(4, 6), known = Array.from({length: n - 1}, () => ri(2, 6)), x = ri(2, 6), s = known.reduce((a, b) => a + b, 0) + x;
+          if ((s * 100) % n) continue; const m = s / n; if (!Number.isInteger(m * 100) || Number.isInteger(m) && Math.random() < .5) continue;
+          if (known.every(g => g === x)) continue;                         // przypadek trywialny: wszystkie oceny równe
+          return {typ:'liczba', tresc:`${kto} dostał${z} z matematyki ${n} ${pl(n, 'ocenę', 'oceny', 'ocen')}. Pierwsze ${n - 1} to: ${known.join(', ')}. Średnia arytmetyczna wszystkich ${z ? 'jej' : 'jego'} ocen jest równa ${f(m)}. Jaką ocenę ${kto} dostał${z} jako ${ORD[n]}?`, odpowiedz:String(x),
+            wskazowka:'Średnia razy liczba ocen daje sumę wszystkich ocen.', rozwiazanie:[`Suma wszystkich ocen: ${f(m)} · ${n} = ${s}`, `Suma znanych ocen: ${known.join(' + ')} = ${s - x}`, `${s} − ${s - x} = ${x}`, `Odpowiedź: ${kto} dostał${z} ocenę ${x}.`], pulapka:'Nie licz średniej ze znanych ocen – szukasz brakującej, więc zacznij od sumy wszystkich.'}; }
+      }
+      if (v === 'temp') {
+        const n = 5, known = Array.from({length: 4}, () => ri(-6, 9)), m = ri(-1, 5), sk = known.reduce((a, b) => a + b, 0), x = m * n - sk;
+        if (x < -12 || x > 15) return G.SRED();
+        const pora = pick(['o 7:00 rano', 'w południe', 'o 20:00']);
+        return {typ:'liczba', tresc:`Przez pięć kolejnych dni ${pora} mierzono temperaturę powietrza. W pierwszych czterech dniach termometr pokazał: ${known.map(t => f(t) + '°C').join(', ')}. Średnia temperatura z pięciu dni wyniosła ${f(m)}°C. Jaka temperatura była piątego dnia?`, odpowiedz:f(x), jednostka:'°C',
+          wskazowka:'Najpierw oblicz sumę temperatur ze wszystkich pięciu dni.', rozwiazanie:[`Suma z pięciu dni: ${par(m)} · 5 = ${f(m * 5)}`, `Suma z czterech dni: ${known.map(par).join(' + ')} = ${f(sk)}`, `Piąty dzień: ${f(m * 5)} − ${par(sk)} = ${f(x)}`, `Odpowiedź: ${f(x)}°C.`], pulapka:'Uważaj na liczby ujemne – odejmowanie liczby ujemnej to dodawanie.'};
+      }
+      const n = ri(4, 5), known = Array.from({length: n - 1}, () => ri(3, 25)), m = ri(8, 20), x = m * n - known.reduce((a, b) => a + b, 0);
+      if (x < 1 || x > 40) return G.SRED();
+      const pos = ri(0, n - 1), arr = [...known]; arr.splice(pos, 0, 'x');
+      return {typ:'liczba', tresc:pick([`Średnia arytmetyczna liczb ${arr.join(', ')} jest równa ${m}. Oblicz x.`, `Liczby ${arr.join(', ')} mają średnią arytmetyczną ${m}. Jaką liczbą jest x?`]), odpowiedz:String(x),
+        wskazowka:'Średnia · liczba składników = suma.', rozwiazanie:[`Suma wszystkich liczb: ${m} · ${n} = ${m * n}`, `Suma znanych: ${known.join(' + ')} = ${m * n - x}`, `x = ${m * n} − ${m * n - x} = ${x}`, `Odpowiedź: x = ${x}.`], pulapka:'Policz, ile jest liczb razem z x – to przez tę liczbę mnożysz średnią.'};
+    },
+    PROC() {
+      const [Nom, Gen, ceny] = pick([['Kurtka', 'kurtki', [200, 250, 300, 400, 500]], ['Rower', 'roweru', [500, 800, 1000, 1200, 1500, 2000]], ['Gra komputerowa', 'gry komputerowej', [100, 160, 200, 240, 300]],
+        ['Telefon', 'telefonu', [800, 1000, 1200, 1500, 2000]], ['Hulajnoga', 'hulajnogi', [200, 300, 400, 500, 600]], ['Plecak', 'plecaka', [100, 120, 150, 200, 240]]]);
+      const nom = Nom.toLowerCase(), P = pick(ceny);
+      const kind = pick(['dwie obniżki', 'podwyżka i obniżka', 'obniżka i podwyżka']);
+      let a = pick([10, 20, 25, 30, 40, 50]), b = pick([10, 20, 25, 50]);
+      if (kind !== 'dwie obniżki') b = a;
+      const m1 = kind === 'podwyżka i obniżka' ? 1 + a / 100 : 1 - a / 100, m2 = kind === 'obniżka i podwyżka' ? 1 + b / 100 : 1 - b / 100;
+      const p1 = P * m1, p2 = p1 * m2;
+      if (!exact2(p1) || !exact2(p2)) return G.PROC();
+      const tot = Math.round((1 - p2 / P) * 10000) / 100;                   // o ile % spadła cena łącznie
+      const opis = {'dwie obniżki': `Najpierw cenę obniżono o ${a}%, a potem nową cenę obniżono jeszcze o ${b}%.`,
+        'podwyżka i obniżka': `Najpierw cenę podniesiono o ${a}%, a potem nową cenę obniżono o ${b}%.`,
+        'obniżka i podwyżka': `Najpierw cenę obniżono o ${a}%, a potem nową cenę podniesiono o ${b}%.`}[kind];
+      let S1, wrongP;
+      if (kind === 'dwie obniżki') {
+        S1 = Math.random() < .5 ? [`Cena ${Gen} spadła łącznie o ${a + b}%.`, 'F'] : [`Cena ${Gen} spadła łącznie o ${f(tot)}%.`, 'P'];
+        wrongP = P * (1 - (a + b) / 100);
+      } else {
+        S1 = pick([[`Po obu zmianach ${nom} kosztuje znowu ${P} zł.`, 'F'], [`Po obu zmianach ${nom} kosztuje mniej niż na początku.`, 'P'], [`Po obu zmianach ${nom} kosztuje więcej niż na początku.`, 'F'], [`Cena końcowa jest o ${f(tot)}% niższa od ceny początkowej.`, 'P']]);
+        wrongP = /znowu/.test(S1[0]) ? p1 : P;                              // fałszywa cena nie może powtarzać zdania 1
+      }
+      if (Math.abs(wrongP - p2) < 1e-9) wrongP = p2 + 10;
+      const S2 = Math.random() < .5 ? [`Po obu zmianach ${nom} kosztuje ${zl(p2)} zł.`, 'P'] : [`Po obu zmianach ${nom} kosztuje ${zl(wrongP)} zł.`, 'F'];
+      const zd = Math.random() < .5 ? [S2, S1] : [S1, S2];
+      return {typ:'pf', tresc:`${Nom} kosztował${/a$/.test(Nom.split(' ')[0]) ? 'a' : ''} ${P} zł. ${opis} Oceń prawdziwość zdań.`, zdania: zd.map(x => x[0]), odpowiedz: zd.map(x => x[1]), punktowanie:'1 pkt tylko za obie poprawne odpowiedzi.',
+        wskazowka:'Druga zmiana liczy się od NOWEJ ceny.', rozwiazanie:[`Po pierwszej zmianie: ${P} · ${f(m1)} = ${zl(p1)} zł.`, `Po drugiej zmianie: ${zl(p1)} · ${f(m2)} = ${zl(p2)} zł.`, `${zl(p2)} : ${P} = ${f4(p2 / P)}, czyli cena końcowa to ${f(p2 / P * 100)}% ceny początkowej – spadła łącznie o ${f(tot)}%.`, `Odpowiedź: ${zd.map((x, i) => `zdanie ${i + 1} – ${x[1]}`).join(', ')}.`], pulapka:'Procentów kolejnych zmian nie dodaje się ani nie odejmuje.'};
+    },
+    POT() {
+      const [a, b, k] = pick([[2, 4, 2], [2, 8, 3], [3, 9, 2], [5, 25, 2], [2, 16, 4], [3, 27, 3]]);
+      const p = ri(3, 9), q = ri(2, 5);
+      if (Math.random() < .6) {
+        const e = p + k * q, o = abcd(`${a}${sup(e)}`, [`${a}${sup(p + q)}`, `${a * b}${sup(p + q)}`, `${a}${sup(p * k * q)}`, `${b}${sup(p + q)}`]);
+        const wyr = Math.random() < .7 ? `${a}${sup(p)} · ${b}${sup(q)}` : `${b}${sup(q)} · ${a}${sup(p)}`;
+        return {typ:'abcd', tresc:pick([`Liczba ${wyr} jest równa`, `Iloczyn ${wyr} można zapisać jako`]), ...o,
+          wskazowka:`Zapisz ${b} jako potęgę liczby ${a}.`, rozwiazanie:[`${b}${sup(q)} = (${a}${sup(k)})${sup(q)} = ${a}${sup(k * q)}`, `${a}${sup(p)} · ${a}${sup(k * q)} = ${a}${sup(e)}`, `Odpowiedź: ${o.odpowiedz}`], pulapka:'Przy mnożeniu potęg o tej samej podstawie dodajemy wykładniki, a podstawy nie mnożymy.'};
+      }
+      const big = k * q + p, e = big - k * q;
+      const o = abcd(`${a}${sup(p)}`, [`${a}${sup(big - q)}`, `${a}${sup(Math.max(2, Math.round(big / (k * q))))}`, `${b}${sup(big - q)}`, `${a}${sup(big + k * q)}`]);
+      return {typ:'abcd', tresc:pick([`Liczba ${a}${sup(big)} : ${b}${sup(q)} jest równa`, `Iloraz ${a}${sup(big)} : ${b}${sup(q)} można zapisać jako`]), ...o,
+        wskazowka:`Zapisz ${b}${sup(q)} jako potęgę liczby ${a}.`, rozwiazanie:[`${b}${sup(q)} = (${a}${sup(k)})${sup(q)} = ${a}${sup(k * q)}`, `${a}${sup(big)} : ${a}${sup(k * q)} = ${a}${sup(e)}`, `Odpowiedź: ${o.odpowiedz}`], pulapka:'Przy dzieleniu potęg o tej samej podstawie odejmujemy wykładniki.'};
+    },
+    PIER() {
+      if (Math.random() < .7) {
+        let N; do { N = ri(12, 160); } while (Number.isInteger(Math.sqrt(N)));
+        const k = Math.floor(Math.sqrt(N)), o = abcd(`${k} i ${k + 1}`, [`${k - 1} i ${k}`, `${k + 1} i ${k + 2}`, `${Math.floor(N / 2)} i ${Math.floor(N / 2) + 1}`, `${k + 2} i ${k + 3}`]);
+        return {typ:'abcd', tresc:pick([`Liczba √${N} leży między liczbami`, `Na osi liczbowej liczba √${N} znajduje się między liczbami`]), ...o,
+          wskazowka:'Szukaj kwadratów liczb całkowitych najbliżej liczby pod pierwiastkiem.', rozwiazanie:[`${k}² = ${k * k} i ${k + 1}² = ${(k + 1) ** 2}`, `${k * k} < ${N} < ${(k + 1) ** 2}, więc ${k} < √${N} < ${k + 1}`, `Odpowiedź: ${o.odpowiedz}`], pulapka:'Pierwiastek to nie połowa liczby.'};
+      }
+      let N; do { N = ri(10, 200); } while (Number.isInteger(Math.cbrt(N)) || Math.round(Math.cbrt(N)) ** 3 === N);
+      const k = Math.floor(Math.cbrt(N) + 1e-9), o = abcd(`${k} i ${k + 1}`, [`${k - 1} i ${k}`, `${k + 1} i ${k + 2}`, `${Math.floor(Math.sqrt(N))} i ${Math.floor(Math.sqrt(N)) + 1}`, `${k + 2} i ${k + 3}`]);
+      return {typ:'abcd', tresc:`Liczba ∛${N} (pierwiastek trzeciego stopnia) leży między liczbami`, ...o,
+        wskazowka:'Szukaj sześcianów liczb całkowitych: 1, 8, 27, 64, 125, 216…', rozwiazanie:[`${k}³ = ${k ** 3} i ${k + 1}³ = ${(k + 1) ** 3}`, `${k ** 3} < ${N} < ${(k + 1) ** 3}, więc ${k} < ∛${N} < ${k + 1}`, `Odpowiedź: ${o.odpowiedz}`], pulapka:'To pierwiastek TRZECIEGO stopnia – porównuj z sześcianami, nie z kwadratami.'};
+    },
+    PRED() {
+      const tm = pick([6, 12, 15, 18, 24, 30, 36, 42, 45, 48, 54]), h = tm / 60;
+      const [kto, z, czym, vmin, vmax] = pick([['Ola', 'a', 'rowerem', 12, 24], ['Zuzia', 'a', 'rowerem', 12, 22], ['Kuba', '', 'hulajnogą elektryczną', 10, 20], ['Pan Marek', '', 'samochodem', 40, 90], ['Pani Ewa', 'a', 'samochodem', 40, 90], ['Pociąg', '', '', 60, 120], ['Autobus', '', '', 30, 60]]);
+      let v; do { v = ri(vmin, vmax); } while (Math.abs(Math.round(v * h * 10) - v * h * 10) > 1e-9);
+      const s = r2(v * h), jechal = 'jechał' + z, przejechal = 'przejechał' + z;
+      const minAcc = `${tm} ${pl(tm, 'minutę', 'minuty', 'minut')}`;     // biernik: przez 24 minuty, zamień 24 minuty
+      if (Math.random() < .6) return {typ:'kroki', punkty:2, tresc:`${kto} ${jechal}${czym ? ' ' + czym : ''} przez ${minAcc} ze stałą prędkością ${v} km/h. Jaką drogę ${przejechal}? Zapisz obliczenia.`,
+        kroki:[{polecenie:`Zamień ${minAcc} na godziny.`, odpowiedz:f(h), jednostka:'h'}, {polecenie:'Oblicz drogę.', odpowiedz:f(s), jednostka:'km'}], odpowiedz:`${f(s)} km`,
+        punktowanie:`2 pkt – poprawna metoda i wynik ${f(s)} km. 1 pkt – poprawna zamiana czasu albo poprawna metoda z błędem rachunkowym.`, wskazowka:'Godzina ma 60 minut, a nie 100.',
+        rozwiazanie:[`${tm} min = ${tm}/60 h = ${f(h)} h`, `s = v · t = ${v} · ${f(h)} = ${f(s)} km`, `Odpowiedź: ${f(s)} km.`], pulapka:`${tm} min to NIE 0,${String(tm).padStart(2, '0')} h.`};
+      return {typ:'kroki', punkty:2, tresc:`${kto} ${przejechal}${czym ? ' ' + czym : ''} ${f(s)} km w ciągu ${tm} minut. Z jaką średnią prędkością ${jechal}? Wynik podaj w km/h. Zapisz obliczenia.`,
+        kroki:[{polecenie:`Zamień ${minAcc} na godziny.`, odpowiedz:f(h), jednostka:'h'}, {polecenie:'Oblicz prędkość w km/h.', odpowiedz:String(v), jednostka:'km/h'}], odpowiedz:`${v} km/h`,
+        punktowanie:`2 pkt – poprawna metoda i wynik ${v} km/h. 1 pkt – poprawna zamiana czasu albo metoda v = s : t z błędem rachunkowym.`, wskazowka:'Prędkość = droga : czas (czas w godzinach).',
+        rozwiazanie:[`${tm} min = ${tm}/60 h = ${f(h)} h`, `v = s : t = ${f(s)} : ${f(h)} = ${v} km/h`, `Odpowiedź: ${v} km/h.`], pulapka:'Najpierw zamień minuty na godziny – inaczej wynik nie będzie w km/h.'};
+    },
+    ROWN() {
+      // A – tańsza rzecz, B – droższa; formy: [M lp, M lm (2–4), D lm (5+), D lp]
+      const S = pick([
+        {kto:'Kasia', z:'a', A:['zeszyt', 'zeszyty', 'zeszytów', 'zeszytu'], B:['długopis', 'długopisy', 'długopisów', 'długopisu'], xs:[3, 3.5, 4, 4.5, 5, 6], ds:[1, 1.5, 2, 2.5]},
+        {kto:'pan Adam', z:'', A:['bilet ulgowy', 'bilety ulgowe', 'biletów ulgowych', 'biletu ulgowego'], B:['bilet normalny', 'bilety normalne', 'biletów normalnych', 'biletu normalnego'], xs:[8, 10, 12, 14, 15, 18], ds:[4, 5, 6, 8]},
+        {kto:'Zosia', z:'a', A:['gofr', 'gofry', 'gofrów', 'gofra'], B:['koktajl', 'koktajle', 'koktajli', 'koktajlu'], xs:[6, 7, 8, 9, 10], ds:[2, 3, 4, 5]},
+        {kto:'Tomek', z:'', A:['rogal', 'rogale', 'rogali', 'rogala'], B:['sok', 'soki', 'soków', 'soku'], xs:[1.5, 2, 2.5, 3, 3.5], ds:[1.5, 2, 2.5, 3]},
+        {kto:'Marta', z:'a', A:['zeszyt w kratkę', 'zeszyty w kratkę', 'zeszytów w kratkę', 'zeszytu w kratkę'], B:['blok rysunkowy', 'bloki rysunkowe', 'bloków rysunkowych', 'bloku rysunkowego'], xs:[2.5, 3, 3.5, 4, 4.5], ds:[0.5, 1, 1.5, 2]}]);
+      const a = ri(2, 5), b = ri(2, 4), x = pick(S.xs), d = pick(S.ds);
+      const T = r2(a * x + b * (x + d)), bd = r2(b * d), rest = r2(T - bd), n = a + b;
+      const [one, Afew, Amany, Agen] = S.A, [two, Bfew, Bmany, Bgen] = S.B, form = (k, F) => `${k} ${pl(k, F[0], F[1], F[2])}`;
+      return {typ:'kroki', punkty:3, tresc:`Za ${form(a, S.A)} i ${form(b, S.B)} ${S.kto} zapłacił${S.z} ${zl(T)} zł. ${two[0].toUpperCase() + two.slice(1)} jest o ${zl(d)} zł droższy od ${Agen}. Ile kosztuje ${one}? Zapisz obliczenia.`,
+        kroki:[{polecenie:`O ile złotych ${b} ${Bfew} są droższe niż ${b} ${Afew}?`, odpowiedz:zl(bd), jednostka:'zł'}, {polecenie:`Ile ${n < 5 ? 'kosztowałyby' : 'kosztowałoby'} ${n} ${pl(n, 'sztuka', 'sztuki', 'sztuk')} w cenie ${Agen}? (Odejmij tę różnicę od ${zl(T)} zł.)`, odpowiedz:zl(rest), jednostka:'zł'}, {polecenie:`Ile kosztuje ${one}?`, odpowiedz:zl(x), jednostka:'zł'}],
+        odpowiedz:`${zl(x)} zł`, punktowanie:`3 pkt – pełne rozwiązanie, np. ${a}x + ${b}(x + ${f(d)}) = ${f(T)}, i wynik ${zl(x)} zł. 2 pkt – poprawne równanie (albo inny poprawny sposób), ale błąd rachunkowy lub brak wyniku. 1 pkt – poprawnie zapisana cena ${Bgen}: x + ${f(d)} (albo odjęcie ${f(bd)} zł od ${f(T)} zł). Każda poprawna metoda, także bez równania, jest uznawana.`,
+        wskazowka:`Wyobraź sobie, że ${two} kosztuje tyle samo co ${one} – o ile mniej trzeba by zapłacić?`,
+        rozwiazanie:[`x – cena ${Agen}, x + ${f(d)} – cena ${Bgen} (w zł).`, `${a}x + ${b}(x + ${f(d)}) = ${f(T)}`, `${n}x + ${f(bd)} = ${f(T)}`, `${n}x = ${f(rest)}, więc x = ${f(x)}.`, `Odpowiedź: ${one} kosztuje ${zl(x)} zł.`], pulapka:`Nawias! ${b}(x + ${f(d)}) to ${b}x + ${f(bd)}.`};
+    },
+    POLE() {
+      const W = ri(8, 16), H = ri(6, Math.min(12, W - 1)), s = ri(2, Math.min(5, H - 2)), corner = pick(['prawym górnym', 'lewym górnym', 'prawym dolnym', 'lewym dolnym']);
+      const sc = 150 / W, w = W * sc, hh = H * sc, q = s * sc, x0 = 55, y0 = 28, x1 = x0 + w, y1 = y0 + hh;
+      const top = corner.includes('górnym'), right = corner.includes('prawym');
+      // narożniki zgodnie z ruchem wskazówek zegara; wybrany narożnik zastępujemy wcięciem
+      const C = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], ci = top ? (right ? 1 : 0) : (right ? 2 : 3);
+      const [cx, cy] = C[ci], dx = right ? -q : q, dy = top ? q : -q;
+      const prevHoriz = ci === 1 || ci === 3;                            // dla 1 i 3 krawędź prowadząca do narożnika jest pozioma
+      const pts = [];
+      C.forEach((p, i) => { if (i !== ci) pts.push(p); else if (prevHoriz) pts.push([cx + dx, cy], [cx + dx, cy + dy], [cx, cy + dy]); else pts.push([cx, cy + dy], [cx + dx, cy + dy], [cx + dx, cy]); });
+      const n1 = v => Math.round(v * 10) / 10, path = 'M' + pts.map(p => `${n1(p[0])} ${n1(p[1])}`).join('L') + 'Z';
+      const sx = Math.min(cx, cx + dx), sy = Math.min(cy, cy + dy);
+      // wymiary podpisane przy pełnych (niewyciętych) bokach
+      const lw = top ? `<text x='${n1((x0 + x1) / 2)}' y='${n1(y1 + 22)}' text-anchor='middle' font-size='14' fill='currentColor'>${W} cm</text>` : `<text x='${n1((x0 + x1) / 2)}' y='${y0 - 9}' text-anchor='middle' font-size='14' fill='currentColor'>${W} cm</text>`;
+      const lh = right ? `<text x='${x0 - 8}' y='${n1((y0 + y1) / 2 + 5)}' text-anchor='end' font-size='14' fill='currentColor'>${H} cm</text>` : `<text x='${n1(x1 + 8)}' y='${n1((y0 + y1) / 2 + 5)}' font-size='14' fill='currentColor'>${H} cm</text>`;
+      const ls = `<text x='${n1(sx + q / 2)}' y='${n1(sy + q / 2 + 5)}' text-anchor='middle' font-size='${q >= 40 ? 13 : 11}' fill='currentColor' opacity='.75'>${q >= 40 ? s + ' cm' : s}</text>`;
+      const svg = `<svg viewBox='0 0 ${n1(x1 + 60)} ${n1(y1 + 32)}' width='100%' style='max-width:300px' role='img' aria-label='Prostokąt ${W} na ${H} cm z wyciętym kwadratem o boku ${s} cm w ${corner} rogu'><path d='${path}' fill='currentColor' fill-opacity='.08' stroke='currentColor' stroke-width='3' stroke-linejoin='round'/><rect x='${n1(sx)}' y='${n1(sy)}' width='${n1(q)}' height='${n1(q)}' fill='none' stroke='currentColor' stroke-width='1.5' stroke-dasharray='5 4' opacity='.6'/>${lw}${lh}${ls}</svg>`;
+      const [kto, z] = pick([['Ania', 'a'], ['Kacper', ''], ['Julka', 'a'], ['Wojtek', '']]);
+      return {typ:'liczba', tresc:pick([`Z prostokąta o wymiarach ${W} cm × ${H} cm wycięto w ${corner} rogu kwadrat o boku ${s} cm (zobacz rysunek). Oblicz pole figury, która została.`, `Z kartonu w kształcie prostokąta o bokach ${W} cm i ${H} cm ${kto} odci${z ? 'ęła' : 'ął'} w ${corner} rogu kwadrat o boku ${s} cm (zobacz rysunek). Jakie pole ma pozostała część kartonu?`]),
+        rysunek:svg, odpowiedz:String(W * H - s * s), jednostka:'cm²', wskazowka:'Pole prostokąta minus pole wyciętego kwadratu.',
+        rozwiazanie:[`Pole prostokąta: ${W} · ${H} = ${W * H} cm²`, `Pole kwadratu: ${s} · ${s} = ${s * s} cm²`, `${W * H} − ${s * s} = ${W * H - s * s} cm²`, `Odpowiedź: ${W * H - s * s} cm².`], pulapka:'Pamiętaj o jednostce cm² i o tym, że kwadrat ma pole s · s, a nie 4 · s.'};
+    },
+    PITA() {
+      const v = pick(['drabina-h', 'drabina-L', 'prostokat', 'maszt', 'trojkat']);
+      const bud = (tresc, odp, jed, roz, wsk, pul) => ({typ:'liczba', tresc, odpowiedz:String(odp), jednostka:jed, wskazowka:wsk, rozwiazanie:roz, pulapka:pul});
+      if (v === 'drabina-h' || v === 'drabina-L') {
+        const [a0, b0, c0] = pick([[90, 120, 150], [120, 160, 200], [150, 200, 250], [70, 240, 250], [100, 240, 260], [180, 240, 300], [120, 350, 370]]), u = 'cm';
+        if (v === 'drabina-h') return bud(`Drabinę o długości ${c0} ${u} oparto o pionową ścianę. Dolny koniec drabiny stoi ${a0} ${u} od ściany. Na jakiej wysokości drabina dotyka ściany?`, b0, u, [`h² + ${a0}² = ${c0}²`, `h² = ${c0 * c0} − ${a0 * a0} = ${b0 * b0}`, `h = ${b0} ${u}`, `Odpowiedź: ${b0} ${u}.`], 'Drabina, ściana i ziemia tworzą trójkąt prostokątny. Która jego część to drabina?', `Drabina (${c0} ${u}) to przeciwprostokątna – odejmujemy kwadraty, nie dodajemy.`);
+        return bud(`Drabina oparta o pionową ścianę dotyka jej na wysokości ${b0} ${u}, a jej dolny koniec stoi ${a0} ${u} od ściany. Jaką długość ma drabina?`, c0, u, [`L² = ${a0}² + ${b0}² = ${a0 * a0} + ${b0 * b0} = ${c0 * c0}`, `L = ${c0} ${u}`, `Odpowiedź: ${c0} ${u}.`], 'Drabina, ściana i ziemia tworzą trójkąt prostokątny.', 'Długość drabiny to NIE suma a + b – trzeba użyć twierdzenia Pitagorasa.');
+      }
+      if (v === 'prostokat' || v === 'trojkat') {
+        const k = pick([1, 2, 3, 4, 5]), [a1, b1, c0] = pick([[3 * k, 4 * k, 5 * k], [3 * k, 4 * k, 5 * k], [5, 12, 13], [10, 24, 26], [8, 15, 17], [7, 24, 25], [20, 21, 29]]);
+        const [a0, b0] = Math.random() < .5 ? [a1, b1] : [b1, a1];
+        if (v === 'prostokat') return bud(`Prostokąt ma boki długości ${a0} cm i ${b0} cm. Oblicz długość przekątnej tego prostokąta.`, c0, 'cm', [`d² = ${a0}² + ${b0}² = ${a0 * a0} + ${b0 * b0} = ${c0 * c0}`, `d = ${c0} cm`, `Odpowiedź: ${c0} cm.`], 'Przekątna dzieli prostokąt na dwa trójkąty prostokątne.', 'Przekątna nie jest równa sumie boków.');
+        return bud(`Przeciwprostokątna trójkąta prostokątnego ma długość ${c0} cm, a jedna z przyprostokątnych ma długość ${a0} cm. Oblicz długość drugiej przyprostokątnej.`, b0, 'cm', [`b² + ${a0}² = ${c0}²`, `b² = ${c0 * c0} − ${a0 * a0} = ${b0 * b0}`, `b = ${b0} cm`, `Odpowiedź: ${b0} cm.`], 'Kwadrat przeciwprostokątnej jest równy sumie kwadratów przyprostokątnych.', 'Szukasz przyprostokątnej – od kwadratu przeciwprostokątnej ODEJMUJESZ kwadrat drugiego boku.');
+      }
+      const [a0, b0, c0] = pick([[5, 12, 13], [6, 8, 10], [9, 12, 15], [8, 15, 17], [12, 16, 20], [7, 24, 25], [10, 24, 26]]);
+      return bud(`Maszt o wysokości ${b0} m przytrzymuje linka przymocowana do jego szczytu i do ziemi w odległości ${a0} m od podstawy masztu. Jaką długość ma linka?`, c0, 'm', [`l² = ${a0}² + ${b0}² = ${a0 * a0} + ${b0 * b0} = ${c0 * c0}`, `l = ${c0} m`, `Odpowiedź: ${c0} m.`], 'Maszt stoi pionowo – kąt przy ziemi jest prosty.', 'Linka to przeciwprostokątna.');
+    },
+    BRYL() {
+      const k = pick([1, 2, 3, 4]), [hp, H, hs] = pick([[3 * k, 4 * k, 5 * k], [4 * k, 3 * k, 5 * k], [5, 12, 13], [12, 5, 13], [8, 15, 17], [15, 8, 17], [7, 24, 25]]), a = 2 * hp, Pp = a * a, V = Pp * H / 3;
+      if (Math.random() < .35) {                                           // pole powierzchni całkowitej z danych: krawędź podstawy i wysokość
+        const Pb = 4 * a * hs / 2, Pc = Pp + Pb;
+        return {typ:'kroki', punkty:3, tresc:`Ostrosłup prawidłowy czworokątny ma krawędź podstawy długości ${a} cm i wysokość ${H} cm. Oblicz pole powierzchni całkowitej tego ostrosłupa. Zapisz obliczenia.`,
+          kroki:[{polecenie:'Oblicz wysokość ściany bocznej (z twierdzenia Pitagorasa).', odpowiedz:String(hs), jednostka:'cm'}, {polecenie:'Oblicz pole powierzchni bocznej (4 trójkąty).', odpowiedz:String(Pb), jednostka:'cm²'}, {polecenie:'Oblicz pole powierzchni całkowitej.', odpowiedz:String(Pc), jednostka:'cm²'}],
+          odpowiedz:`${Pc} cm²`, punktowanie:`3 pkt – pełne rozwiązanie i wynik ${Pc} cm². 2 pkt – poprawna wysokość ściany bocznej (${hs} cm) i poprawny sposób obliczenia pola powierzchni (z błędem rachunkowym). 1 pkt – poprawny sposób obliczenia wysokości ściany bocznej (trójkąt: wysokość ostrosłupa, połowa krawędzi podstawy, wysokość ściany).`,
+          wskazowka:'Narysuj trójkąt prostokątny: wysokość ostrosłupa, połowa krawędzi podstawy i wysokość ściany bocznej (to ona jest przeciwprostokątną).',
+          rozwiazanie:[`h² = ${H}² + ${hp}² = ${H * H} + ${hp * hp} = ${hs * hs}, h = ${hs} cm`, `Pp = ${a}² = ${Pp} cm²`, `Pb = 4 · ½ · ${a} · ${hs} = ${Pb} cm²`, `Pc = ${Pp} + ${Pb} = ${Pc} cm²`, `Odpowiedź: ${Pc} cm².`], pulapka:'Ściana boczna to trójkąt – jego pole to ½ · a · h. Są 4 ściany boczne i 1 podstawa.'};
+      }
+      return {typ:'kroki', punkty:3, tresc:pick([`Ostrosłup prawidłowy czworokątny ma krawędź podstawy długości ${a} cm, a wysokość jego ściany bocznej jest równa ${hs} cm. Oblicz objętość tego ostrosłupa. Zapisz obliczenia.`, `Podstawą ostrosłupa jest kwadrat o boku ${a} cm. Wszystkie ściany boczne są przystającymi trójkątami równoramiennymi o wysokości ${hs} cm. Oblicz objętość ostrosłupa. Zapisz obliczenia.`]),
+        kroki:[{polecenie:'Oblicz pole podstawy.', odpowiedz:String(Pp), jednostka:'cm²'}, {polecenie:'Oblicz wysokość ostrosłupa (z twierdzenia Pitagorasa).', odpowiedz:String(H), jednostka:'cm'}, {polecenie:'Oblicz objętość.', odpowiedz:String(V), jednostka:'cm³'}],
+        odpowiedz:`${V} cm³`, punktowanie:`3 pkt – pełne rozwiązanie i wynik ${V} cm³. 2 pkt – poprawnie obliczona wysokość ostrosłupa (${H} cm) i poprawny sposób obliczenia objętości (z błędem rachunkowym). 1 pkt – poprawny sposób obliczenia wysokości ostrosłupa (trójkąt: połowa krawędzi podstawy, wysokość ostrosłupa, wysokość ściany bocznej).`,
+        wskazowka:`Trójkąt prostokątny: połowa krawędzi podstawy (${hp} cm), wysokość ostrosłupa i wysokość ściany bocznej (${hs} cm).`,
+        rozwiazanie:[`Pp = ${a}² = ${Pp} cm²`, `H² + ${hp}² = ${hs}², H² = ${hs * hs} − ${hp * hp} = ${H * H}, H = ${H} cm`, `V = 1/3 · ${Pp} · ${H} = ${V} cm³`, `Odpowiedź: ${V} cm³.`], pulapka:'Wysokość ściany bocznej to NIE wysokość ostrosłupa. I nie zapomnij o 1/3!'};
+    },
+    PRAW() {
+      if (Math.random() < .55) {
+        const C = [['czerwonych', 'czerwona', 'czerwone'], ['niebieskich', 'niebieska', 'niebieskie'], ['zielonych', 'zielona', 'zielone'], ['żółtych', 'żółta', 'żółte']].sort(() => Math.random() - .5).slice(0, 3);
+        const kol = (x, j) => pl(x, C[j][1], C[j][2], C[j][0]);
+        const n = C.map(() => ri(2, 9)), N = n.reduce((a, b) => a + b, 0), i = ri(0, 2), neg = Math.random() < .5, k = neg ? N - n[i] : n[i];
+        const ok = frac(k, N), o = abcd(ok, [frac(N - k, N), k < N - k ? frac(k, N - k) : k > N - k ? frac(N - k, k) : frac(k, N - 1), frac(1, 3), `1/${N}`].filter(x => x !== ok));
+        const gdzie = pick(['W pudełku', 'W worku', 'W urnie']);
+        return {typ:'abcd', tresc:`${gdzie} są kule: ${n[0]} ${kol(n[0], 0)}, ${n[1]} ${kol(n[1], 1)} i ${n[2]} ${kol(n[2], 2)}. Losujemy jedną kulę. Prawdopodobieństwo, że ${neg ? 'NIE będzie to kula ' + C[i][1] : 'będzie to kula ' + C[i][1]}, jest równe`, ...o,
+          wskazowka:'Policz wszystkie kule i te, które spełniają warunek.', rozwiazanie:[`Wszystkich kul: ${n.join(' + ')} = ${N}.`, `Sprzyjających: ${neg ? `${N} − ${n[i]} = ${k}` : k}.`, `P = ${k}/${N}${frac(k, N) !== `${k}/${N}` ? ' = ' + frac(k, N) : ''}`, `Odpowiedź: ${o.odpowiedz}`], pulapka: neg ? 'Słowo NIE w poleceniu – licz kule INNE niż wskazany kolor.' : 'W mianowniku są WSZYSTKIE kule, nie tylko pozostałe.'};
+      }
+      const evs = [['wypadnie liczba parzysta', [2, 4, 6]], ['wypadnie liczba oczek podzielna przez 3', [3, 6]], ['wypadnie liczba oczek większa od 4', [5, 6]], ['wypadnie liczba pierwsza', [2, 3, 5]], ['wypadnie liczba oczek mniejsza od 3', [1, 2]],
+        ['wypadnie liczba nieparzysta', [1, 3, 5]], ['wypadnie liczba oczek większa od 2', [3, 4, 5, 6]], ['wypadnie liczba złożona', [4, 6]], ['NIE wypadnie szóstka', [1, 2, 3, 4, 5]], ['wypadnie co najwyżej 4 oczka', [1, 2, 3, 4]]];
+      const [nm, set] = pick(evs), m = set.length, ok = frac(m, 6), o = abcd(ok, [frac(6 - m, 6), frac(m, 5), frac(1, 6), frac(m + 1, 6), `1/${m}`, frac(m - 1, 6)].filter(x => x !== ok && +x.split('/')[0] < +x.split('/')[1]));
+      return {typ:'abcd', tresc:`Rzucamy raz zwykłą sześcienną kostką do gry. Prawdopodobieństwo, że ${nm}, jest równe`, ...o,
+        wskazowka:'Wypisz wszystkie liczby oczek, które spełniają warunek.', rozwiazanie:[`Możliwe wyniki: 1, 2, 3, 4, 5, 6 – jest ich 6.`, `Sprzyjające: ${set.join(', ')} – jest ich ${m}.`, `P = ${m}/6${ok !== `${m}/6` ? ' = ' + ok : ''}`, `Odpowiedź: ${o.odpowiedz}`],
+        pulapka: /pierwsza/.test(nm) ? 'Pamiętaj: 1 nie jest liczbą pierwszą, a 2 jest.' : /złożona/.test(nm) ? 'Liczba 1 nie jest ani pierwsza, ani złożona.' : /co najwyżej|NIE/.test(nm) ? 'Przeczytaj warunek dokładnie: „co najwyżej” i „NIE” zmieniają, które wyniki liczysz.' : 'Mianownik to liczba WSZYSTKICH możliwych wyników.'};
+    },
+    'PROC-BLAD'() {
+      const [A, B] = pick([[80, 100], [40, 50], [120, 150], [60, 75], [200, 250], [160, 200], [20, 25], [400, 500], [50, 80], [100, 160], [250, 400], [40, 80], [75, 150], [30, 48],
+        [50, 60], [50, 70], [80, 120], [60, 90], [150, 180], [250, 300], [100, 140], [200, 220], [20, 30], [40, 52]]), d = B - A, pc = r2(d / A * 100);
+      const [kto, z] = pick([['Bartek', ''], ['Ania', 'a'], ['Igor', ''], ['Maja', 'a'], ['Hania', 'a'], ['Olek', '']]);
+      const rzecz = A < 100 ? pick(['biletu do kina', 'książki', 'pizzy', 'biletu na koncert']) : pick(['karnetu na basen', 'abonamentu', 'kursu pływania', 'hulajnogi']);
+      const blad = pick([1, 2, 3, 4]);
+      const L = [`${B} − ${A} = ${d} zł`, `${d} : ${A} = ${f(d / A)}`, `${f(d / A)} = ${f(pc)}%`, `Odpowiedź: Cena wzrosła o ${f(pc)}%.`];
+      let rodz, roz;
+      if (blad === 1) { const st = Number.isInteger(A / 10) ? A / 10 : A / 5, dd = d + pick([-st, st]); if (dd <= 0 || !exact2(dd / A)) return G['PROC-BLAD']();
+        L[0] = `${B} − ${A} = ${dd} zł`; L[1] = `${dd} : ${A} = ${f(dd / A)}`; L[2] = `${f(dd / A)} = ${f(dd / A * 100)}%`; L[3] = `Odpowiedź: Cena wzrosła o ${f(dd / A * 100)}%.`; rodz = 'rachunkowy – błąd przy odejmowaniu'; roz = [`W linijce 1 jest błąd: ${B} − ${A} = ${d}, a nie ${dd}.`, `Poprawnie: ${d} : ${A} = ${f(d / A)} = ${f(pc)}%.`]; }
+      if (blad === 2) { const q = r2(d / B), ex = exact2(d / B); L[1] = `${d} : ${B} ${ex ? '=' : '≈'} ${f(q)}`; L[2] = `${f(q)} = ${f(q * 100)}%`; L[3] = `Odpowiedź: Cena wzrosła o ${f(q * 100)}%.`; rodz = 'procent liczony od niewłaściwej wartości (nowej ceny zamiast starej)'; roz = ['Linijka 1 jest dobra.', `W linijce 2 podzielono przez nową cenę (${B}). Podwyżkę liczymy od starej ceny: ${d} : ${A} = ${f(d / A)}, czyli ${f(pc)}%.`]; if (r2(q * 100) === pc) return G['PROC-BLAD'](); }
+      if (blad === 3) { L[2] = `${f(d / A)} = ${f(d / A * 10)}%`; L[3] = `Odpowiedź: Cena wzrosła o ${f(d / A * 10)}%.`; rodz = 'zła zamiana ułamka dziesiętnego na procent'; roz = ['Linijki 1 i 2 są dobre.', `W linijce 3: ${f(d / A)} = ${f(pc)}% (mnożymy przez 100, nie przez 10).`]; }
+      if (blad === 4) { const sw = String(pc).split('').reverse().join('');
+        if (Number.isInteger(pc) && pc >= 10 && pc % 10 && sw !== String(pc) && Math.random() < .5) { L[3] = `Odpowiedź: Cena wzrosła o ${sw}%.`; rodz = 'nieuwaga – przestawione cyfry przy przepisywaniu wyniku do odpowiedzi'; roz = ['Linijki 1–3 są dobre.', `W odpowiedzi przepisano wynik z błędem: w linijce 3 jest ${f(pc)}%, a w odpowiedzi ${sw}%.`]; }
+        else { L[3] = `Odpowiedź: Cena wzrosła o ${d} zł.`; rodz = 'nieuwaga – odpowiedź nie na pytanie'; roz = ['Linijki 1–3 są dobre.', `Pytanie było „o ile procent”, a w odpowiedzi podano różnicę w złotych (${d} zł). Wynik to ${f(pc)}%.`]; } }
+      if (new Set(L).size < 4) return G['PROC-BLAD']();
+      return {typ:'znajdz_blad', tresc:`Cena ${rzecz} wzrosła z ${A} zł do ${B} zł. ${kto} obliczał${z}, o ile procent wzrosła cena. Wskaż PIERWSZĄ linijkę, w której jest błąd.`, linie:L, odpowiedz:blad, rodzaj_bledu:rodz,
+        wskazowka:'Sprawdź każdą linijkę po kolei: rachunek, to, od czego liczymy procent, i czy odpowiedź pasuje do pytania.', rozwiazanie:[...roz, `Poprawna odpowiedź: cena wzrosła o ${f(pc)}%.`], pulapka:'Procent zmiany zawsze liczymy względem wartości początkowej.'};
+    }
+  };
+  const SCHEMY = Object.keys(G);
+  function task(s) { let z; for (let i = 0; i < 50; i++) { try { z = G[s](); break; } catch(e) {} } return {id: uid(s), schemat: s, poziom: 2, punkty: z.punkty || 1, ...z}; }
+  return {task, SCHEMY};
+})();
+
+
+// ---------- koło ratunkowe ----------
+const RESCUE_MAX = 3;
+const rescuesLeft = p => { const m = today().slice(0,7); return RESCUE_MAX - (p.rescues || []).filter(d => d.startsWith(m)).length; };
+function rescueDay(p) {
+  const t = today(), first = Object.keys(p.done).sort()[0];
+  if (!first || rescuesLeft(p) <= 0) return null;
+  for (let k = 1; k <= 3; k++) { const d = addDays(t, -k); if (d <= first) break; if (!p.done[d] && !p.rest.includes(d) && !HOLI.includes(d)) return d; }
+  return null;
+}
+function rescueTasks(p) {
+  const PW = SUBJ.mat.LESSONS.find(L => L.id === 'PEWNIAKI'), orig = PW ? PW.zadania : [], seen = p.pewSeen || {}, allSeen = !!(p.doneIds || {}).PEWNIAKI;
+  const KR = ['PRED', 'ROWN', 'BRYL'], rest = GEN.SCHEMY.filter(x => !KR.includes(x)).sort(() => Math.random() - .5).slice(0, 5);
+  return [KR[Math.floor(Math.random() * 3)], ...rest].sort(() => Math.random() - .5).map(sc => {
+    const o = orig.find(z => z.schemat === sc);
+    return o && !allSeen && !seen[o.id] ? o : GEN.task(sc);
+  });
+}
+function startRescue(day) {
+  const p = getP(current), items = rescueTasks(p).map(z => ({kind:'task', z}));
+  setSubj('mat');
+  run = {subj:'mat', mode:'rescue', rday: day, title:'Koło ratunkowe', Lidx:null, L:null, items, i:0, started:Date.now(), xp:0, firstOk:0, combo:0, tasks:items.length, retried:new Set(), errs:[], state:{}};
+  saveRun(); render(); window.scrollTo(0,0);
+}
+const buoy = (sz=56) => `<svg viewBox="0 0 64 64" width="${sz}" height="${sz}" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="#f6f3ec" stroke-width="13"/><circle cx="32" cy="32" r="26" fill="none" stroke="#8e4479" stroke-width="13" stroke-dasharray="20.4 20.4" transform="rotate(-22 32 32)"/><circle cx="32" cy="32" r="32.5" fill="none" stroke="#2b2c31" stroke-width="1.5"/><circle cx="32" cy="32" r="19.5" fill="none" stroke="#2b2c31" stroke-width="1.5"/></svg>`;
 
 // ---------- nagrody i odznaki ----------
 const ITEMS = {gift1:['kłębek włóczki','dzwoneczek','piórko','myszka-zabawka'], gift2:['miękki kocyk','poduszka z księżycem','drapak','lampka nocna'], gift3:['złota obroża','korona nocy','aksamitny tron','gwiazdka z nieba']};
@@ -469,6 +732,7 @@ function renderToday() {
   ${(() => { const d = Object.keys(p.done).length, m = nextMilestone(d), prev = m.n - (m.img === 'fish' ? 5 : 5), left = m.n - d;
      return `<button class="card nextrw" data-tabgo="nagrody"><img src="${CAT[m.img]}" alt="" width="56" height="56"><span style="flex:1;text-align:left"><b>${left === 1 ? 'Jeszcze 1 dzień' : `Jeszcze ${left} dni`}</b> do nagrody: ${esc(m.name.toLowerCase())}<span class="pbar"><i style="width:${Math.round((5 - left) / 5 * 100)}%"></i></span><span class="muted" style="font-size:14px">Ukończone dni: ${d} · zobacz skarbiec ›</span></span></button>`; })()}
   <p class="muted subjnote">Wybierz przedmiot. Seria rośnie po lekcji z <b>dowolnego</b> z nich. Egzamin: ${S().exam}.</p>
+  ${(() => { const rd = !saved && rescueDay(p); if (!rd) return ''; return `<div class="card rescue"><div class="mood">${buoy(64)}<div><h3 style="margin:0">Koło ratunkowe</h3><p style="margin:4px 0 0">${rd === addDays(t, -1) ? 'Wczoraj' : 'Dnia ' + rd.slice(8) + '.' + rd.slice(5,7)} nie było lekcji. Rozwiąż <b>6 pewniaków egzaminacyjnych</b>, a ten dzień się zaliczy i seria wróci!</p><p class="muted" style="margin:4px 0 0;font-size:14px">Kół ratunkowych w tym miesiącu: ${rescuesLeft(p)} z ${RESCUE_MAX}. Dzisiejsza lekcja dalej czeka osobno.</p></div></div><button class="big" id="rescue" data-rd="${rd}">Ratuj serię 🛟</button></div>`; })()}
   ${saved ? `<div class="card" style="border-color:var(--fire)"><h3>Masz rozpoczętą: ${esc(saved.title)}</h3><button class="big" id="resume">Kontynuuj (krok ${saved.i + 1} z ${saved.items.length})</button></div>` : ''}
   ${plan.type === 'test' ? testCard(p, true, plan.filter) : plan.type === 'lesson' ? `<div class="card" style="border-color:var(--fire)"><span class="tag">Dzisiejsza lekcja · ${dmy(t)}</span><h2 style="margin-top:8px">${esc(S().LESSONS[plan.idx].temat)}</h2>
    <p class="muted">${plan.late ? 'Zaległa lekcja z kolejki. ' : ''}Rozgrzewka 2 min, teoria, ${S().LESSONS[plan.idx].zadania.length} zadań.${dueReview ? ` Do powtórki: ${dueReview}.` : ''}</p>
@@ -486,6 +750,7 @@ function renderToday() {
   <p class="muted" style="font-size:14px">${KEY() ? 'Powiadomienia dla rodzica: włączone.' : 'Powiadomienia dla rodzica: wyłączone (otwórz aplikację z linku od rodzica).'} <button id="reset" style="min-height:36px;padding:4px 10px;font-size:14px">Wyczyść dane profilu</button></p>`;
   app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { setSubj(b.dataset.s); render(); });
   app.querySelectorAll('[data-tabgo]').forEach(b => b.onclick = () => { tab = b.dataset.tabgo; render(); window.scrollTo(0,0); });
+  if ($('#rescue')) $('#rescue').onclick = () => startRescue($('#rescue').dataset.rd);
   if (saved) $('#resume').onclick = () => resumeRun(saved);
   if (plan.type === 'test') $('#gotest').onclick = () => startTest(plan.filter);
   else { $('#go').onclick = () => plan.type === 'lesson' ? startLesson(plan.idx) : startLessonObj(reviewLesson(p, t), null); $('#gotest').onclick = () => startTest(''); }
@@ -681,8 +946,9 @@ function finish() {
   const min = Math.max(1, Math.round((Date.now() - r.started) / 60000));
   const acc = Math.round(r.firstOk / r.tasks * 100);
   p.xp += r.xp; p.firstTry += r.firstOk; p.attempts += r.tasks;
-  const prev = p.done[t];
-  p.done[t] = {min: (prev?.min || 0) + min, acc, at: new Date().toTimeString().slice(0,5), subjs: [...new Set([...(prev?.subjs || (prev ? ['mat'] : [])), r.subj || 'mat'])]};
+  if (r.mode === 'rescue') { p.done[r.rday] = {min, acc, at: new Date().toTimeString().slice(0,5), subjs: ['ratunek'], rescue: t}; (p.rescues ||= []).push(t); r.items.forEach(x => { if (!String(x.z.id).startsWith('GEN-')) (p.pewSeen ||= {})[x.z.id] = t; }); }
+  else { const prev = p.done[t];
+  p.done[t] = {min: (prev?.min || 0) + min, acc, at: new Date().toTimeString().slice(0,5), subjs: [...new Set([...(prev?.subjs || (prev ? ['mat'] : [])), r.subj || 'mat'])]}; }
   if (r.mode === 'test') (p.tests ||= {})[(r.subj === 'pol' ? 'pol:' : '') + t] = {pts: r.pts, max: r.maxPts, min};
   r.errs.forEach(e => p.errs[e] = (p.errs[e] || 0) + 1);
   if (r.lid) (p.doneIds ||= {})[r.lid] = t;
@@ -691,7 +957,7 @@ function finish() {
   clearInterval(timer); timer = null;
   const gotR = grantRewards(p, r, r.mode === 'test' ? r.pts / r.maxPts : acc / 100, t);
   putP(current, p);
-  report({t: r.mode === 'test' ? 'test' : 'done', s: r.subj || 'mat', m: min, a: acc, pts: r.pts, max: r.maxPts});
+  report({t: r.mode === 'test' ? 'test' : r.mode === 'rescue' ? 'rescue' : 'done', rd: r.rday, s: r.subj || 'mat', m: min, a: acc, pts: r.pts, max: r.maxPts});
   run = null; head();
   const score = r.mode === 'test' ? r.pts / r.maxPts : acc / 100;
   const mood = score >= 1 ? 'lion' : score <= 0 ? 'tiny' : 'walk';
@@ -699,7 +965,7 @@ function finish() {
   setTimeout(() => mood === 'lion' ? SFX.roar() : mood === 'tiny' ? SFX.squeak() : SFX.done(), 250);
   if (gotR.length) setTimeout(() => SFX.chime(gotR.some(x => x.img === 'gift3')), mood === 'lion' ? 2600 : 1500);
   const moodTxt = mood === 'lion' ? `<p class="lionTxt">Lew mistrz! 100% – bezbłędnie!</p>` : mood === 'tiny' ? `<p class="muted" style="font-size:18px">Ciii… kotek skulił się jak myszka. Nic straconego – te zadania wrócą w powtórkach, a jutro pójdzie lepiej.</p>` : '';
-  app.innerHTML = `<div class="hero"><div class="big8 m-${mood}">${mascot(mood)}</div>${moodTxt}<h1>${r.mode === 'test' ? `Mini-test: ${r.pts}/${r.maxPts} pkt` : mood === 'tiny' ? 'Lekcja zrobiona' : 'Juhu! Lekcja zrobiona!'}</h1>${r.mode === 'test' ? `<p style="font-size:20px;margin:0"><b>${Math.round(r.pts / r.maxPts * 100)}%</b> – ${r.pts / r.maxPts >= .8 ? 'poziom na piątkę z plusem!' : r.pts / r.maxPts >= .5 ? 'dobrze, jeszcze trochę!' : 'będzie lepiej – błędy wrócą w powtórkach.'}</p>` : ''}<div class="num" style="font-size:48px">${streakOf(p)}</div><p class="muted">Seria trwa. Do zobaczenia jutro.</p></div>
+  app.innerHTML = `<div class="hero"><div class="big8 m-${mood}">${mascot(mood)}</div>${moodTxt}<h1>${r.mode === 'test' ? `Mini-test: ${r.pts}/${r.maxPts} pkt` : r.mode === 'rescue' ? 'Seria uratowana! 🛟' : mood === 'tiny' ? 'Lekcja zrobiona' : 'Juhu! Lekcja zrobiona!'}</h1>${r.mode === 'rescue' ? `<p style="font-size:18px;margin:0">Dzień ${r.rday.slice(8)}.${r.rday.slice(5,7)} zaliczony. ${p.done[t] ? '' : '<b>Pamiętaj jeszcze o dzisiejszej lekcji!</b>'}</p>` : ''}${r.mode === 'test' ? `<p style="font-size:20px;margin:0"><b>${Math.round(r.pts / r.maxPts * 100)}%</b> – ${r.pts / r.maxPts >= .8 ? 'poziom na piątkę z plusem!' : r.pts / r.maxPts >= .5 ? 'dobrze, jeszcze trochę!' : 'będzie lepiej – błędy wrócą w powtórkach.'}</p>` : ''}<div class="num" style="font-size:48px">${streakOf(p)}</div><p class="muted">${r.mode === 'rescue' ? (p.done[t] ? 'Seria trwa. Do zobaczenia jutro.' : 'Teraz jeszcze dzisiejsza lekcja – i seria rośnie dalej.') : 'Seria trwa. Do zobaczenia jutro.'}</p></div>
   ${gotR.length ? `<div class="card rwcard"><h2 style="margin-top:0">${gotR.some(x => x.img === 'gift3') ? 'MEGA nagroda!' : 'Nowa nagroda!'}</h2>${gotR.map(rewardHtml).join('')}</div>` : ''}
   <div class="card"><div class="row" style="justify-content:space-around;text-align:center">
    <div><div style="font-size:32px;font-weight:900;color:var(--blue)">+${r.xp}</div>XP</div>
@@ -795,7 +1061,7 @@ function renderParent() {
     const totalMin = Object.values(p.done).reduce((s,x) => s + (x.min||0), 0);
     const acc = p.attempts ? Math.round(p.firstTry / p.attempts * 100) : null;
     const errs = Object.entries(p.errs).sort((a,b) => b[1]-a[1]); const maxE = errs[0]?.[1] || 1;
-    const status = d ? `<div class="calm">Dziś zrobione o ${esc(d.at)} (${(d.subjs || ['mat']).map(x => x === 'pol' ? 'polski' : 'matma').join(' + ')}, ${d.min} min, ${d.acc}% za 1. razem).</div>`
+    const status = d ? `<div class="calm">Dziś zrobione o ${esc(d.at)} (${(d.subjs || ['mat']).map(x => x === 'pol' ? 'polski' : x === 'ratunek' ? 'koło ratunkowe' : 'matma').join(' + ')}, ${d.min} min, ${d.acc}% za 1. razem).</div>`
       : p.rest.includes(t) ? `<div class="calm">Dziś dzień odpoczynku (zamrożenie serii).</div>`
       : hour >= NOTIFY_HOUR ? `<div class="alert">${esc(n)}: dziś jeszcze bez lekcji.</div>`
       : `<div class="card" style="margin:8px 0 0;background:var(--panel)">Jeszcze nie zrobione. Sprawdzenie o ${NOTIFY_HOUR}:00.</div>`;
@@ -828,7 +1094,7 @@ async function loadRemote() {
     const names = Object.keys(by);
     if (!$('#remote')) return;
     $('#remote').innerHTML = `<div class="card"><h3>Dziś z telefonów dziewczyn</h3>${names.length ? names.map(n => { const d = by[n].find(e => e.t === 'done' || e.t === 'test'), r = by[n].find(e => e.t === 'rest');
-      return `<div class="${d || r ? 'calm' : 'alert'}"><b>${esc(n)}</b>: ${d ? `zrobione${by[n].some(e => e.s === 'pol') ? (by[n].some(e => e.s !== 'pol' && (e.t === 'done' || e.t === 'test')) ? ' (matma + polski)' : ' (polski)') : ''} (${esc(d.m)} min, ${esc(d.a)}% za 1. razem${d.t === 'test' ? `, mini-test ${esc(d.pts)}/${esc(d.max)} pkt` : ''})` : r ? 'dzień odpoczynku' : 'jeszcze nie'}${by[n].filter(e => e.t === 'kupon').map(e => `<br>🎟 Zdobyła kupon: <b>${esc(e.k)}</b>${e.x ? ' – ' + esc(e.x) : ''}. Przyjdzie po odbiór!`).join('')}</div>`; }).join('') : '<p class="muted">Dziś jeszcze żadna lekcja. Powiadomienie o 20:00 przyjdzie, jeśli któraś nie zrobi lekcji.</p>'}</div>`;
+      return `<div class="${d || r ? 'calm' : 'alert'}"><b>${esc(n)}</b>: ${d ? `zrobione${by[n].some(e => e.s === 'pol') ? (by[n].some(e => e.s !== 'pol' && (e.t === 'done' || e.t === 'test')) ? ' (matma + polski)' : ' (polski)') : ''} (${esc(d.m)} min, ${esc(d.a)}% za 1. razem${d.t === 'test' ? `, mini-test ${esc(d.pts)}/${esc(d.max)} pkt` : ''})` : r ? 'dzień odpoczynku' : 'jeszcze nie'}${by[n].filter(e => e.t === 'kupon').map(e => `<br>🎟 Zdobyła kupon: <b>${esc(e.k)}</b>${e.x ? ' – ' + esc(e.x) : ''}. Przyjdzie po odbiór!`).join('')}${by[n].some(e => e.t === 'rescue') ? '<br>🛟 Uratowała opuszczony dzień kołem ratunkowym (6 pewniaków).' : ''}</div>`; }).join('') : '<p class="muted">Dziś jeszcze żadna lekcja. Powiadomienie o 20:00 przyjdzie, jeśli któraś nie zrobi lekcji.</p>'}</div>`;
   } catch(e) { if ($('#remote')) $('#remote').innerHTML = '<p class="muted">Nie udało się pobrać danych – sprawdź internet.</p>'; }
 }
 
